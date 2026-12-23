@@ -11,7 +11,9 @@ ignored by the lab repo, Apache-2.0.
   ktlint, detekt, JVM tests, then `scripts/build-loader.sh`, which runs `native/musl/test.c` on the
   built loader; `--fast` skips the loader. 77 without a JDK, or without Docker or arm64 gcc.
 - `uv run scripts/lock.py <spec.toml> <alpine.lock>`: an app's lock.
-- Release: [docs/releasing.md](docs/releasing.md).
+- `scripts/publish.sh --dry-run X.Y.Z`, then `scripts/publish.sh X.Y.Z`: a release, built by
+  `release.yml` on the pushed tag; the dry run's loader sha256 is the release's
+  ([docs/releasing.md](docs/releasing.md)).
 
 ## Rules
 

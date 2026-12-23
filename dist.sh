@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The release's assets, uploaded by `gh release create` (docs/releasing.md): the loader, musl's
-# copyright notice and SHA256SUMS.
+# The release's assets, which scripts/release.sh builds for CI to upload (docs/releasing.md): the
+# loader, musl's copyright notice and SHA256SUMS.
 # 77 without Docker or an arm64 Linux gcc.
 set -euo pipefail
 cd "$(dirname "$0")"

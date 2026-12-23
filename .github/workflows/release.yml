@@ -1,39 +1,72 @@
-# The clean-room check of a release published from a workstation (docs/releasing.md): on an arm64
-# runner it checks out the tag, runs the gate with the loader's build and test, and fails unless
-# the loader it builds hashes to the release's SHA256SUMS. Started by hand; publishes nothing.
-name: release-check
+# The GitHub release of a pushed tag (docs/releasing.md): scripts/release.sh refuses a version the
+# Gradle build or the CHANGELOG lacks, gates with the loader's build and test, and builds with
+# dist.sh; the assets go up with that section as the notes. scripts/publish.sh pushes the tag.
+# Started by hand with a tag, it rebuilds that tag and fails unless the loader hashes to the
+# published SHA256SUMS: the clean-room check, uploading nothing.
+name: release
 
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
         description: the published tag to rebuild, such as v0.1.0
         required: true
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  check:
+  release:
+    if: github.event_name == 'push'
+    # arm64 Linux: build-loader.sh compiles on the host, no Docker.
     runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
-      - uses: actions/setup-java@v5
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v5
-      - name: Gate, the loader's build and test included
-        run: ./check.sh
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Gate and build
+        run: scripts/release.sh "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/release"
+      - name: Release
+        working-directory: ${{ runner.temp }}/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md libldmusl.so COPYRIGHT.musl SHA256SUMS
+
+  verify:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # The tag's own gate and dist.sh: a tag older than scripts/release.sh rebuilds too.
+      - name: Gate and build
+        run: ./check.sh && LAB_DIST="$RUNNER_TEMP/rebuilt" ./dist.sh
       - name: Same loader as the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
-          gh release download "$TAG" --pattern SHA256SUMS --dir published
-          built=$(sha256sum build/loader/libldmusl.so | cut -d' ' -f1)
-          listed=$(awk '$2 == "libldmusl.so" { print $1 }' published/SHA256SUMS)
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP/published"
+          built=$(awk '$2 == "libldmusl.so" { print $1 }' "$RUNNER_TEMP/rebuilt/SHA256SUMS")
+          listed=$(awk '$2 == "libldmusl.so" { print $1 }' "$RUNNER_TEMP/published/SHA256SUMS")
           echo "built $built, released $listed"
-          [[ "$built" == "$listed" ]]
+          [[ -n "$built" && "$built" == "$listed" ]]
