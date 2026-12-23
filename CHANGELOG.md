@@ -1,6 +1,6 @@
 # sysroot
 
-## Unreleased
+## 0.1.1 - 2026-12-23
 
 Nothing for a consumer to change; the loader is the same bytes.
 
