@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The release's assets, as .github/workflows/release.yml uploads them: the loader, musl's
+# The release's assets, uploaded by `gh release create` (docs/releasing.md): the loader, musl's
 # copyright notice and SHA256SUMS.
 # 77 without Docker or an arm64 Linux gcc.
 set -euo pipefail
