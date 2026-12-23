@@ -1,7 +1,8 @@
 # Releasing
 
 Built by CI on a pushed tag. [`release.yml`](../.github/workflows/release.yml) runs on every `v*`
-tag on an arm64 Linux runner, where `build-loader.sh` compiles on the host without Docker: it runs
+tag on an arm64 Linux runner, where `build-loader.sh` builds in an arm64 Alpine container natively,
+as on a Mac, because only Alpine's gcc reproduces the loader: it runs
 [`scripts/release.sh`](../scripts/release.sh), which refuses a version `sysroot/build.gradle.kts` or
 the CHANGELOG lacks, then `./check.sh` (the loader's build and `test.c` on it) and `dist.sh`, and
 `gh release create --verify-tag` uploads `libldmusl.so`, `COPYRIGHT.musl` and `SHA256SUMS` with the

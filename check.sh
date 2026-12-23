@@ -2,7 +2,7 @@
 # The gate: the lab's Android versions agree (ds-mobile's versions.py), shellcheck-free bash syntax of
 # the scripts, ktlint, detekt and the JVM tests; then the loader's build, which runs native/musl/test.c
 # on it. --fast skips the loader. 77 without a JDK 17-21, or for the loader without Docker or an
-# arm64 Linux gcc.
+# arm64 Alpine host.
 set -euo pipefail
 cd "$(dirname "$0")"
 

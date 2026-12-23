@@ -12,7 +12,7 @@ as the release's asset pinned by sha256, one file, `sysroot.toml`, holding both 
 | GitHub Packages                         | a token even for public packages            | out                                                                          |
 | Maven Central                           | anonymous                                   | signing and an account for a two-app library; later, if a stranger adopts it |
 
-The loader is never built by a consumer: building it needs gcc on arm64 Linux or Docker. A release
+The loader is never built by a consumer: building it needs an arm64 Alpine host or Docker. A release
 before a push is usable: with the release unreachable and a lab checkout holding the tag,
 `fetch-sysroot.sh` builds the loader from that tag and checks it against the same pin, which the
 reproducible build makes possible.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The release's assets, which scripts/release.sh builds for CI to upload (docs/releasing.md): the
 # loader, musl's copyright notice and SHA256SUMS.
-# 77 without Docker or an arm64 Linux gcc.
+# 77 without Docker or an arm64 Alpine host.
 set -euo pipefail
 cd "$(dirname "$0")"
 OUT="${LAB_DIST:-$(git rev-parse --show-toplevel)/dist/$(basename "$PWD")}"

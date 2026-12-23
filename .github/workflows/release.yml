@@ -19,7 +19,7 @@ permissions: {}
 jobs:
   release:
     if: github.event_name == 'push'
-    # arm64 Linux: build-loader.sh compiles on the host, no Docker.
+    # arm64 Linux: build-loader.sh runs its Alpine container natively, without emulation.
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: write

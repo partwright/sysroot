@@ -2,7 +2,7 @@
 # Alpine's musl recipe by hand, so it needs no abuild, apk or root: the recipe's sources checked
 # against its sha512sums, its patches, then ours; its flags from abuild's default.conf. One build:
 # test.c runs on a copy whose root slot names a scratch root (docs/loader.md).
-# Run by scripts/build-loader.sh, on an arm64 Linux host or in an Alpine container; arm64 gcc, GNU
+# Run by scripts/build-loader.sh, on an arm64 Alpine host or in an Alpine container; arm64 gcc, GNU
 # grep and patchelf on PATH. Env: ALPINE, MUSL_VERSION, NATIVE, OUT.
 set -euo pipefail
 

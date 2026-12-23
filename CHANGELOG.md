@@ -1,5 +1,11 @@
 # sysroot
 
+## 0.1.3 - 2026-12-23
+
+Nothing for a consumer to change; the loader is the same bytes. The loader builds in the Alpine
+container on every host but Alpine itself, CI's Ubuntu runner included: Ubuntu's gcc gives other
+bytes and fortifies the test against glibc, which stopped 0.1.2's release run.
+
 ## 0.1.2 - 2026-12-23
 
 Nothing for a consumer to change; the loader is the same bytes. The recipe comes from GitHub's
