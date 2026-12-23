@@ -1,5 +1,10 @@
 # sysroot
 
+## 0.1.2 - 2026-12-23
+
+Nothing for a consumer to change; the loader is the same bytes. The recipe comes from GitHub's
+mirror of aports, which CI runners can reach; 0.1.1's release run never got past it.
+
 ## 0.1.1 - 2026-12-23
 
 Nothing for a consumer to change; the loader is the same bytes.

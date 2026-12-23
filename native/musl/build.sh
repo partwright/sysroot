@@ -11,7 +11,8 @@ trap 'rm -r "$work"' EXIT
 cd "$work"
 get() { curl -fsSL -o "$2" "$1"; }
 
-raw=https://gitlab.alpinelinux.org/alpine/aports/-/raw/$ALPINE-stable/main/musl
+# GitHub's mirror of aports: gitlab.alpinelinux.org answers CI runners with a 418 bot challenge.
+raw=https://raw.githubusercontent.com/alpinelinux/aports/$ALPINE-stable/main/musl
 get "$raw/APKBUILD" APKBUILD
 version=$(sed -n 's/^pkgver=//p' APKBUILD)
 release=$(sed -n 's/^pkgrel=//p' APKBUILD)
