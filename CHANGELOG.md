@@ -1,5 +1,12 @@
 # sysroot
 
+## 0.1.4 - 2026-12-23
+
+A new loader: bump the tag and its sha256.
+
+- `link` and `linkat` of a socket rename it where SELinux refuses the hard link, so ssh's
+  `ControlMaster` works in app storage; a regular file is refused as before.
+
 ## 0.1.3 - 2026-12-23
 
 Nothing for a consumer to change; the loader is the same bytes. The loader builds in the Alpine

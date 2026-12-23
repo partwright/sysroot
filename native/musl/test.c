@@ -20,6 +20,8 @@
 #include <netinet/in.h>
 #include <sys/prctl.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -81,6 +83,20 @@ static int accept_filtered(void) {
     if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &filter)) return 3;
     if (syscall(SYS_accept, server, 0, 0) != -1 || errno != ENOSYS) return 4;
     return accept(server, 0, 0) < 0 ? errno : 0;
+}
+
+/* ssh's ControlMaster publishes its socket this way; SELinux bars the hard link in app storage. */
+static int socket_links(void) {
+    struct sockaddr_un mux = {.sun_family = AF_UNIX, .sun_path = "mux.tmp"};
+    struct stat st;
+    int s = socket(AF_UNIX, SOCK_STREAM, 0);
+    int bound = !bind(s, (struct sockaddr *)&mux, sizeof mux);
+    int linked = bound && !link("mux.tmp", "mux") && !stat("mux", &st) && S_ISSOCK(st.st_mode);
+    int taken = bound && link("mux", "mux") < 0 && errno == EEXIST;
+    unlink("mux.tmp");
+    unlink("mux");
+    close(s);
+    return linked | taken << 1;
 }
 
 int main(int argc, char **argv) {
@@ -166,6 +182,8 @@ int main(int argc, char **argv) {
     int posted = sem != SEM_FAILED && !sem_post(sem) && !sem_trywait(sem);
     expect("a named semaphore lives in the sysroot's /dev/shm", number(posted), "1");
     expect("and unlinks from there", number(!sem_unlink("/coderote-test")), "1");
+    expect("a socket bound under a temporary name links to its own", number(socket_links() & 1), "1");
+    expect("and a second link onto it is refused as taken", number(socket_links() >> 1 & 1), "1");
     raise(SIGSYS);
     expect("SIGSYS is survived", "alive", "alive");
     return failed;

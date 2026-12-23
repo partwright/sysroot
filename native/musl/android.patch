@@ -291,6 +291,39 @@ diff -ru a/src/thread/sem_open.c b/src/thread/sem_open.c
  		unlink(tmp);
  		if (!e) break;
  		munmap(map, sizeof(sem_t));
+diff -ru a/src/unistd/link.c b/src/unistd/link.c
+--- a/src/unistd/link.c
++++ b/src/unistd/link.c
+@@ -1,6 +1,7 @@
+ #include <unistd.h>
+ #include <fcntl.h>
+ #include "syscall.h"
++#include "android.h"
+ 
+ int link(const char *existing, const char *new)
+ {
+@@ -7,6 +8,2 @@
+-#ifdef SYS_link
+-	return syscall(SYS_link, existing, new);
+-#else
+-	return syscall(SYS_linkat, AT_FDCWD, existing, AT_FDCWD, new, 0);
+-#endif
++	return __syscall_ret(__android_linkat(AT_FDCWD, existing, AT_FDCWD, new, 0));
+ }
+diff -ru a/src/unistd/linkat.c b/src/unistd/linkat.c
+--- a/src/unistd/linkat.c
++++ b/src/unistd/linkat.c
+@@ -1,5 +1,6 @@
+ #include <unistd.h>
+ #include "syscall.h"
++#include "android.h"
+ 
+ int linkat(int fd1, const char *existing, int fd2, const char *new, int flag)
+ {
+@@ -6,2 +7,2 @@
+-	return syscall(SYS_linkat, fd1, existing, fd2, new, flag);
++	return __syscall_ret(__android_linkat(fd1, existing, fd2, new, flag));
+ }
 diff -ru a/src/unistd/readlink.c b/src/unistd/readlink.c
 --- a/src/unistd/readlink.c
 +++ b/src/unistd/readlink.c

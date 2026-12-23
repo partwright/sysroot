@@ -8,10 +8,13 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <ucontext.h>
 #include <unistd.h>
 #include "android.h"
+#include "kstat.h"
 #include "syscall.h"
 
 #define LOADER "/lib/ld-musl-aarch64.so.1"
@@ -245,4 +248,18 @@ int __android_execve(const char *path, char *const argv[], char *const envp[])
 	for (size_t i = 1; i < argc; i++) out[n++] = argv[i];
 	out[n] = 0;
 	return __syscall(SYS_execve, p.load ? p.loader : p.target, out, envp);
+}
+
+/* SELinux bars hard links in app storage. Linking a socket is how ssh's ControlMaster and others
+ * publish one bound under a temporary name, so a socket moves instead: as atomic, as exclusive. A
+ * regular file keeps the refusal, since a move would take its old name away. */
+int __android_linkat(int fd1, const char *existing, int fd2, const char *new, int flag)
+{
+	struct kstat st;
+	long r = __syscall(SYS_linkat, fd1, existing, fd2, new, flag);
+	if ((r == -EACCES || r == -EPERM) &&
+	    !__syscall(SYS_newfstatat, fd1, existing, &st, flag & AT_SYMLINK_FOLLOW ? 0 : AT_SYMLINK_NOFOLLOW) &&
+	    S_ISSOCK(st.st_mode))
+		r = __syscall(SYS_renameat2, fd1, existing, fd2, new, RENAME_NOREPLACE);
+	return r;
 }

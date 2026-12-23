@@ -44,6 +44,10 @@ a program dying on the phone first.
   `Sysroot.prepare()` makes. `sem_open` publishes a semaphore with `link()`, which SELinux refuses
   in app storage (`EACCES`); ours uses `renameat2(RENAME_NOREPLACE)`, as atomic and as exclusive.
   The folder is on disk, not tmpfs: a process that dies between create and unlink leaves a file.
+- **Hard links of sockets:** the same refusal stopped ssh's `ControlMaster`, which binds its socket
+  under a temporary name and links it to `ControlPath`: every connection paid a handshake. `link`
+  and `linkat` of a socket fall back to the same rename; a regular file keeps `EACCES`, since a move
+  would take its old name away, which the caller of a link does not expect.
 - **gcc:** looks for libc's headers and crt files in `/usr/include` and `/usr/lib`; `C_INCLUDE_PATH`
   and `LIBRARY_PATH` name the sysroot's. g++ takes `CPLUS_INCLUDE_PATH`, with libstdc++'s
   `c++/<version>` dirs ahead of libc's: its `<cstdlib>` reaches `<stdlib.h>` by `#include_next`,

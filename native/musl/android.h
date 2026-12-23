@@ -26,5 +26,7 @@ hidden const char *__android_program(const char *);
 hidden const char *__android_path(const char *, char *);
 hidden void __android_start(void);
 hidden int __android_execve(const char *, char *const *, char *const *);
+/* A raw syscall's result: 0 or -errno. */
+hidden int __android_linkat(int, const char *, int, const char *, int);
 
 #endif
