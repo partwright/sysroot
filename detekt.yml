@@ -1,0 +1,26 @@
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+complexity:
+  CyclomaticComplexMethod:
+    # A one-line branch per enum entry or event kind is a table, not complexity.
+    ignoreSimpleWhenEntries: true
+  LongParameterList:
+    ignoreAnnotated: ['Composable']
+    # Composition roots take their collaborators by constructor.
+    constructorThreshold: 9
+  TooManyFunctions:
+    ignoreAnnotatedFunctions: ['Composable']
+    # A library callback interface sets its own size.
+    ignoreOverridden: true
+    thresholdInClasses: 14
+style:
+  ThrowsCount:
+    max: 6
+  ReturnCount:
+    max: 4
+    excludeGuardClauses: true
+  MagicNumber:
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreAnnotated: ['Composable']

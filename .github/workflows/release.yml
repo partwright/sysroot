@@ -1,0 +1,41 @@
+# Tags the version in sysroot/build.gradle.kts and publishes the loader as a GitHub release, started
+# by hand. Runs on an arm64 runner, so the loader builds in an arm64 Alpine container natively and
+# its test runs on it; docs/releasing.md has the steps.
+name: release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Version not yet tagged
+        run: |
+          version=$(sed -nE 's/^version = "(.*)"/\1/p' sysroot/build.gradle.kts)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          git fetch --tags --quiet
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "v$version is already tagged: bump version first" >&2; exit 1
+          fi
+      - name: Gate, the loader's build and test included
+        run: ./check.sh
+      - name: Assets
+        run: LAB_DIST="$PWD/release" ./dist.sh
+      - name: Tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
+          gh release create "v$VERSION" --title "v$VERSION" --notes-file CHANGELOG.md \
+            release/libldmusl.so release/COPYRIGHT.musl release/SHA256SUMS

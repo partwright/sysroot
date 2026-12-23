@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# The release's assets, as .github/workflows/release.yml uploads them: the loader, musl's
+# copyright notice and SHA256SUMS.
+# 77 without Docker or an arm64 Linux gcc.
+set -euo pipefail
+cd "$(dirname "$0")"
+OUT="${LAB_DIST:-$(git rev-parse --show-toplevel)/dist/$(basename "$PWD")}"
+mkdir -p "$OUT"
+scripts/build-loader.sh
+cp build/loader/libldmusl.so build/loader/COPYRIGHT.musl "$OUT/"
+(cd "$OUT" && { sha256sum libldmusl.so 2>/dev/null || shasum -a 256 libldmusl.so; } > SHA256SUMS)
+echo "built:"
+find "$OUT" -type f | sed "s|^$OUT|  dist/$(basename "$PWD")|"

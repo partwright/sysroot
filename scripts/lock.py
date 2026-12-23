@@ -1,0 +1,134 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["cryptography"]
+# ///
+"""Writes each group's Alpine dependency closure, by package name and repo, into an app's lock.
+
+Usage: lock.py <spec.toml> <alpine.lock>. The spec names the branch and each group's packages
+(docs/packages.md); the app downloads the current revision of each name and checks it against the
+signed index. Rerun when a group gains a dependency. Reads the indexes directly, checked against the
+library's signing keys, so it runs on any host with uv: a Mac and the phone alike.
+"""
+
+import io
+import re
+import sys
+import tarfile
+import tomllib
+import urllib.request
+import zlib
+from pathlib import Path
+
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
+
+MIRROR = "https://dl-cdn.alpinelinux.org/alpine"
+ARCH = "aarch64"
+REPOS = ["main", "community"]
+KEYS = Path(__file__).resolve().parent.parent / "sysroot/src/main/resources/ink/partwright/sysroot/keys"
+# Ours replaces musl, and musl-dev's libc.so links to it; Android has toybox and /bin/sh; Node
+# carries its own roots.
+SKIP = {"musl", "busybox", "busybox-binsh", "ssl_client", "ca-certificates"}
+# The installer patches every other group's programs with it.
+PATCHELF = ("patchelf", "patchelf")
+
+
+def gzip_members(data: bytes) -> list[bytes]:
+    """The raw bytes of each concatenated gzip member."""
+    members, rest = [], data
+    while rest:
+        d = zlib.decompressobj(wbits=31)
+        d.decompress(rest)
+        end = len(rest) - len(d.unused_data)
+        members.append(rest[:end])
+        rest = d.unused_data
+    return members
+
+
+def signed_index(branch: str, repo: str, keys: dict) -> str:
+    raw = urllib.request.urlopen(f"{MIRROR}/{branch}/{repo}/{ARCH}/APKINDEX.tar.gz").read()
+    sign, body = gzip_members(raw)[:2]
+    with tarfile.open(fileobj=io.BytesIO(sign)) as t:
+        entry = next(m for m in t.getmembers() if m.name.startswith(".SIGN.RSA"))
+        signature = t.extractfile(entry).read()
+    algorithm = hashes.SHA256() if entry.name.startswith(".SIGN.RSA256.") else hashes.SHA1()
+    key = keys.get(re.sub(r"^\.SIGN\.RSA(256)?\.", "", entry.name))
+    if key is None:
+        sys.exit(f"lock: {repo} index signed by unknown key {entry.name}")
+    key.verify(signature, raw[len(sign) : len(sign) + len(body)], padding.PKCS1v15(), algorithm)
+    with tarfile.open(fileobj=io.BytesIO(body)) as t:
+        return t.extractfile("APKINDEX").read().decode()
+
+
+def parse(text: str, repo: str, pkgs: dict, providers: dict) -> None:
+    for block in text.strip().split("\n\n"):
+        rec = {}
+        for line in block.splitlines():
+            rec.setdefault(line[0], line[2:])
+        name = rec["P"]
+        if name in pkgs:
+            continue
+        pkgs[name] = {
+            "repo": repo,
+            "deps": rec.get("D", "").split(),
+            "priority": int(rec.get("k", "0")),
+            "install_if": [re.split(r"[=<>~]", c)[0] for c in rec.get("i", "").split()],
+        }
+        for p in [name, *rec.get("p", "").split()]:
+            providers.setdefault(re.split(r"[=<>~]", p)[0], []).append(name)
+
+
+def closure(wanted: list[str], pkgs: dict, providers: dict) -> set[str]:
+    """As `apk fetch -R`: dependencies, then packages whose install_if the set satisfies, to a fixpoint."""
+    seen, todo = set(), list(wanted)
+    while True:
+        while todo:
+            todo, seen = resolve(todo, seen, pkgs, providers)
+        todo = [n for n, p in pkgs.items() if p["install_if"] and n not in seen and set(p["install_if"]) <= seen]
+        if not todo:
+            return seen
+
+
+def resolve(todo: list[str], seen: set[str], pkgs: dict, providers: dict) -> tuple[list[str], set[str]]:
+    while todo:
+        dep = todo.pop()
+        if dep.startswith("!"):
+            continue
+        dep = re.split(r"[=<>~]", dep)[0]
+        if dep in pkgs:
+            name = dep
+        elif dep in providers:
+            name = max(providers[dep], key=lambda n: pkgs[n]["priority"])
+        else:
+            sys.exit(f"lock: nothing provides {dep}")
+        if name not in seen:
+            seen.add(name)
+            todo += pkgs[name]["deps"]
+    return todo, seen
+
+
+def main() -> None:
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    spec = tomllib.loads(Path(sys.argv[1]).read_text())
+    out = Path(sys.argv[2])
+    branch = spec["branch"]
+    # The JDK by name, no closure: that brings AWT, jmods and the hooks an app stands in for.
+    no_closure = set(spec.get("no_closure", []))
+    groups = [*spec["groups"].items(), PATCHELF]
+    keys = {p.name: serialization.load_pem_public_key(p.read_bytes()) for p in KEYS.glob("*.pub")}
+    pkgs, providers = {}, {}
+    for repo in REPOS:
+        parse(signed_index(branch, repo, keys), repo, pkgs, providers)
+    lines = [f"# Generated by sysroot's scripts/lock.py from {Path(sys.argv[1]).name}; do not edit.", f"branch {branch}"]
+    for group, wanted in groups:
+        names = wanted.split()
+        if group not in no_closure:
+            names = closure(names, pkgs, providers)
+        lines += sorted({f"{group} {pkgs[n]['repo']} {n}" for n in names if n not in SKIP})
+    out.write_text("\n".join(lines) + "\n")
+    print(f"lock: {len(lines) - 2} packages in {len(groups)} groups")
+
+
+main()

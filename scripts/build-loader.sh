@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Our musl as build/loader/libldmusl.so: native/musl/build.sh does the work (docs/loader.md). On an
+# arm64 Linux host with gcc it runs there; elsewhere in an arm64 Alpine container, so a Mac needs
+# Docker. 77 with neither. --force rebuilds. Prints the loader's sha256 last.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+ALPINE=3.24
+MUSL_VERSION=1.2.6-r3
+OUT=build/loader
+sha256() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+# The script is hashed too: a changed flag must rebuild.
+NATIVE_HASH=$(cat native/musl/* "$0" | sha256 | cut -c1-12)
+STAMP="$OUT/.musl-$MUSL_VERSION-$NATIVE_HASH"
+
+if [[ ! -f "$OUT/libldmusl.so" || ! -f "$STAMP" || "${1:-}" == "--force" ]]; then
+    work=$(mktemp -d)
+    trap 'rm -r "$work"' EXIT
+    vars=(ALPINE="$ALPINE" MUSL_VERSION="$MUSL_VERSION")
+    if [[ "$(uname -sm)" = "Linux aarch64" ]] && command -v gcc >/dev/null; then
+        env "${vars[@]}" NATIVE="$PWD/native" OUT="$work" bash native/musl/build.sh
+    elif command -v docker >/dev/null && docker info >/dev/null 2>&1; then
+        docker run --rm --platform linux/arm64 -v "$work:/out" -v "$PWD/native:/native:ro" \
+            -e NATIVE=/native -e OUT=/out "${vars[@]/#/--env=}" "alpine:$ALPINE" sh -euc '
+apk add -q bash curl gcc binutils musl-dev make linux-headers patch patchelf grep
+bash /native/musl/build.sh'
+    else
+        echo "build-loader: no gcc on an arm64 Linux host, and no Docker"
+        exit 77
+    fi
+    mkdir -p "$OUT"
+    rm -f "$OUT"/.musl-*
+    install -m 755 "$work/libldmusl.so" "$OUT/libldmusl.so"
+    install -m 644 "$work/COPYRIGHT.musl" "$OUT/COPYRIGHT.musl"
+    touch "$STAMP"
+fi
+sha256 "$OUT/libldmusl.so" | cut -d' ' -f1
