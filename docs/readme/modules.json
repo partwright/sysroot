@@ -1,0 +1,178 @@
+[
+ {
+  "type": "rectangle",
+  "id": "alpine",
+  "x": 0,
+  "y": 0,
+  "width": 200,
+  "height": 64,
+  "label": {
+   "text": "Alpine mirror"
+  }
+ },
+ {
+  "type": "rectangle",
+  "id": "musl",
+  "x": 0,
+  "y": 220,
+  "width": 200,
+  "height": 64,
+  "label": {
+   "text": "native/musl"
+  }
+ },
+ {
+  "type": "rectangle",
+  "id": "installer",
+  "x": 380,
+  "y": 0,
+  "width": 200,
+  "height": 64,
+  "label": {
+   "text": "PackageInstaller"
+  }
+ },
+ {
+  "type": "rectangle",
+  "id": "release",
+  "x": 380,
+  "y": 220,
+  "width": 200,
+  "height": 64,
+  "label": {
+   "text": "GitHub release"
+  }
+ },
+ {
+  "type": "rectangle",
+  "id": "sysroot",
+  "x": 760,
+  "y": 110,
+  "width": 200,
+  "height": 64,
+  "label": {
+   "text": "Sysroot"
+  },
+  "customData": {
+   "ds": "band"
+  }
+ },
+ {
+  "type": "rectangle",
+  "id": "progs",
+  "x": 1140,
+  "y": 110,
+  "width": 200,
+  "height": 64,
+  "label": {
+   "text": "python git zsh"
+  }
+ },
+ {
+  "type": "rectangle",
+  "id": "kernel",
+  "x": 1520,
+  "y": 110,
+  "width": 200,
+  "height": 64,
+  "label": {
+   "text": "Android kernel"
+  }
+ },
+ {
+  "type": "arrow",
+  "x": 200,
+  "y": 32,
+  "width": 180,
+  "height": 0,
+  "start": {
+   "id": "alpine"
+  },
+  "end": {
+   "id": "installer"
+  },
+  "label": {
+   "text": "signed .apk"
+  }
+ },
+ {
+  "type": "arrow",
+  "x": 200,
+  "y": 252,
+  "width": 180,
+  "height": 0,
+  "start": {
+   "id": "musl"
+  },
+  "end": {
+   "id": "release"
+  },
+  "label": {
+   "text": "libldmusl.so"
+  }
+ },
+ {
+  "type": "arrow",
+  "x": 580,
+  "y": 32,
+  "width": 180,
+  "height": 94,
+  "start": {
+   "id": "installer"
+  },
+  "end": {
+   "id": "sysroot"
+  },
+  "label": {
+   "text": "patched files"
+  }
+ },
+ {
+  "type": "arrow",
+  "x": 580,
+  "y": 252,
+  "width": 180,
+  "height": -94,
+  "start": {
+   "id": "release"
+  },
+  "end": {
+   "id": "sysroot"
+  },
+  "label": {
+   "text": "sha256 pin"
+  }
+ },
+ {
+  "type": "arrow",
+  "x": 960,
+  "y": 142,
+  "width": 180,
+  "height": 0,
+  "start": {
+   "id": "sysroot"
+  },
+  "end": {
+   "id": "progs"
+  },
+  "label": {
+   "text": "PT_INTERP"
+  }
+ },
+ {
+  "type": "arrow",
+  "x": 1340,
+  "y": 142,
+  "width": 180,
+  "height": 0,
+  "start": {
+   "id": "progs"
+  },
+  "end": {
+   "id": "kernel"
+  },
+  "label": {
+   "text": "syscalls"
+  }
+ }
+]
