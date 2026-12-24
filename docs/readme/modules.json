@@ -1,57 +1,40 @@
 [
  {
   "type": "rectangle",
-  "id": "alpine",
+  "id": "app",
   "x": 0,
   "y": 0,
-  "width": 200,
-  "height": 64,
+  "width": 760,
+  "height": 56,
   "label": {
-   "text": "Alpine mirror"
+   "text": "your Android app"
   }
  },
  {
   "type": "rectangle",
-  "id": "musl",
+  "id": "frame",
   "x": 0,
-  "y": 220,
-  "width": 200,
-  "height": 64,
-  "label": {
-   "text": "native/musl"
-  }
+  "y": 146,
+  "width": 760,
+  "height": 274
+ },
+ {
+  "type": "text",
+  "id": "name",
+  "x": 20,
+  "y": 160,
+  "text": "sysroot",
+  "fontSize": 16
  },
  {
   "type": "rectangle",
   "id": "installer",
-  "x": 380,
-  "y": 0,
-  "width": 200,
+  "x": 20,
+  "y": 192,
+  "width": 310,
   "height": 64,
   "label": {
-   "text": "PackageInstaller"
-  }
- },
- {
-  "type": "rectangle",
-  "id": "release",
-  "x": 380,
-  "y": 220,
-  "width": 200,
-  "height": 64,
-  "label": {
-   "text": "GitHub release"
-  }
- },
- {
-  "type": "rectangle",
-  "id": "sysroot",
-  "x": 760,
-  "y": 110,
-  "width": 200,
-  "height": 64,
-  "label": {
-   "text": "Sysroot"
+   "text": "PackageInstaller\nfrom Alpine, signature checked"
   },
   "customData": {
    "ds": "band"
@@ -59,120 +42,224 @@
  },
  {
   "type": "rectangle",
-  "id": "progs",
-  "x": 1140,
-  "y": 110,
-  "width": 200,
+  "id": "package",
+  "x": 450,
+  "y": 192,
+  "width": 290,
   "height": 64,
   "label": {
-   "text": "python git zsh"
+   "text": "python  rust  cmatrix  sl ...\nany Alpine package"
+  }
+ },
+ {
+  "type": "rectangle",
+  "id": "loader",
+  "x": 20,
+  "y": 336,
+  "width": 720,
+  "height": 64,
+  "label": {
+   "text": "musl loader\nanswers what Android lacks"
+  },
+  "customData": {
+   "ds": "band"
   }
  },
  {
   "type": "rectangle",
   "id": "kernel",
-  "x": 1520,
-  "y": 110,
-  "width": 200,
+  "x": 0,
+  "y": 510,
+  "width": 760,
   "height": 64,
   "label": {
-   "text": "Android kernel"
+   "text": "Android kernel\nstock phone, not rooted"
   }
  },
  {
   "type": "arrow",
-  "x": 200,
-  "y": 32,
-  "width": 180,
-  "height": 0,
+  "x": 175.0,
+  "y": 56,
+  "points": [
+   [
+    0,
+    0
+   ],
+   [
+    0.0,
+    136
+   ]
+  ],
   "start": {
-   "id": "alpine"
+   "id": "app"
   },
   "end": {
    "id": "installer"
   },
   "label": {
-   "text": "signed .apk"
+   "text": "install cmatrix"
   }
  },
  {
   "type": "arrow",
-  "x": 200,
-  "y": 252,
-  "width": 180,
-  "height": 0,
-  "start": {
-   "id": "musl"
-  },
-  "end": {
-   "id": "release"
-  },
-  "label": {
-   "text": "libldmusl.so"
-  }
- },
- {
-  "type": "arrow",
-  "x": 580,
-  "y": 32,
-  "width": 180,
-  "height": 94,
+  "x": 330,
+  "y": 224,
+  "points": [
+   [
+    0,
+    0
+   ],
+   [
+    120,
+    0
+   ]
+  ],
   "start": {
    "id": "installer"
   },
   "end": {
-   "id": "sysroot"
+   "id": "package"
   },
   "label": {
-   "text": "patched files"
+   "text": "verified"
   }
  },
  {
   "type": "arrow",
-  "x": 580,
-  "y": 252,
-  "width": 180,
-  "height": -94,
+  "x": 595.0,
+  "y": 56,
+  "points": [
+   [
+    0,
+    0
+   ],
+   [
+    0.0,
+    136
+   ]
+  ],
   "start": {
-   "id": "release"
+   "id": "app"
   },
   "end": {
-   "id": "sysroot"
+   "id": "package"
   },
   "label": {
-   "text": "sha256 pin"
+   "text": "run cmatrix"
   }
  },
  {
   "type": "arrow",
-  "x": 960,
-  "y": 142,
-  "width": 180,
-  "height": 0,
+  "x": 595.0,
+  "y": 256,
+  "points": [
+   [
+    0,
+    0
+   ],
+   [
+    0.0,
+    80
+   ]
+  ],
   "start": {
-   "id": "sysroot"
+   "id": "package"
   },
   "end": {
-   "id": "progs"
+   "id": "loader"
   },
   "label": {
-   "text": "PT_INTERP"
+   "text": "libc calls"
   }
  },
  {
   "type": "arrow",
-  "x": 1340,
-  "y": 142,
-  "width": 180,
-  "height": 0,
+  "x": 380.0,
+  "y": 400,
+  "points": [
+   [
+    0,
+    0
+   ],
+   [
+    0.0,
+    110
+   ]
+  ],
   "start": {
-   "id": "progs"
+   "id": "loader"
   },
   "end": {
    "id": "kernel"
   },
   "label": {
    "text": "syscalls"
+  }
+ },
+ {
+  "type": "ellipse",
+  "id": "step1",
+  "x": 78.0,
+  "y": 112.0,
+  "width": 24,
+  "height": 24,
+  "customData": {
+   "ds": "step"
+  }
+ },
+ {
+  "type": "text",
+  "id": "step1n",
+  "x": 85.2,
+  "y": 114.0,
+  "text": "1",
+  "fontSize": 16,
+  "customData": {
+   "ds": "step"
+  }
+ },
+ {
+  "type": "ellipse",
+  "id": "step2",
+  "x": 378.0,
+  "y": 188.0,
+  "width": 24,
+  "height": 24,
+  "customData": {
+   "ds": "step"
+  }
+ },
+ {
+  "type": "text",
+  "id": "step2n",
+  "x": 385.2,
+  "y": 190,
+  "text": "2",
+  "fontSize": 16,
+  "customData": {
+   "ds": "step"
+  }
+ },
+ {
+  "type": "ellipse",
+  "id": "step3",
+  "x": 515.0,
+  "y": 112.0,
+  "width": 24,
+  "height": 24,
+  "customData": {
+   "ds": "step"
+  }
+ },
+ {
+  "type": "text",
+  "id": "step3n",
+  "x": 522.2,
+  "y": 114.0,
+  "text": "3",
+  "fontSize": 16,
+  "customData": {
+   "ds": "step"
   }
  }
 ]
