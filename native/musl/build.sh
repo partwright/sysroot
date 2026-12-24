@@ -65,6 +65,10 @@ prefix=${prefix%/usr}
 printf '%s\n' "$prefix/lib" "$prefix/usr/lib" > "$troot/etc/ld-musl-aarch64.path"
 echo "nameserver 192.0.2.1" > "$troot/etc/resolv.conf"
 echo "u0_a4242:x:4242:4242::/tools-home:/bin/sh" > "$troot/etc/passwd"
+# /usr and /var are the sysroot's: the shell's libraries stay reachable, the probe exists only here.
+ln -s "$prefix/usr" "$troot/usr"
+mkdir -p "$troot/var/probe"
+echo probe > "$troot/var/probe/data"
 cd t
 printf "#!/bin/sh\n[ -n \"\$QUIET\" ] || (IFS=\"|\"; echo \"\$*\")\n" > "$troot/missing/interp"
 printf "#!/missing/interp  -e \n" > script.sh

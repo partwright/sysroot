@@ -68,14 +68,57 @@ const char *__android_program(const char *path)
 	return program[0] && path && names_self(path) ? program : 0;
 }
 
+/* A Linux root's top folders that Android has none of: a package's compiled-in /usr/share/figlet or
+ * /var/games/nethack can only mean the sysroot's. */
+static const char *const linux_only[] = { "/usr", "/var", "/opt", "/home", "/srv", "/run", "/root", "/media", 0 };
+
+static int linux_only_path(const char *path)
+{
+	for (const char *const *top = linux_only; *top; top++) {
+		size_t n = strlen(*top);
+		if (!strncmp(path, *top, n) && (!path[n] || path[n] == '/')) return 1;
+	}
+	return 0;
+}
+
 const char *__android_path(const char *path, char *buf)
 {
 	const char *self = __android_program(path);
 	if (self) return self;
+	if (!path || !__android_sandboxed()) return path;
 	/* c-ares, so libcurl and git, opens it itself; getpwuid reads passwd, and ssh exits without an entry. */
-	if (path && (!strcmp(path, "/etc/resolv.conf") || !strcmp(path, "/etc/passwd")))
-		return __android_join(buf, path) ? buf : path;
-	return path;
+	if (strcmp(path, "/etc/resolv.conf") && strcmp(path, "/etc/passwd") && !linux_only_path(path)) return path;
+	const char *root = __android_root();
+	size_t r = strlen(root), n = strlen(path);
+	if (r + n >= ANDROID_REDIRECT_BUF) return path;
+	memcpy(buf, root, r);
+	memcpy(buf + r, path, n + 1);
+	return buf;
+}
+
+int __android_sandboxed(void)
+{
+	return __android_root_slot[0] == '/';
+}
+
+static int same(unsigned want, unsigned have)
+{
+	return want == -1U || want == have;
+}
+
+/* The app's filter traps every set*id, and musl makes those calls with all signals blocked, where a
+ * trap kills (nethack, at start). An app cannot change its ids anyway: a call that changes nothing
+ * succeeds, any other is refused as the kernel would refuse it. */
+int __android_setxid(int nr, int id, int eid, int sid)
+{
+	unsigned r = 0, e = 0, s = 0;
+	int group = nr == SYS_setgid || nr == SYS_setregid || nr == SYS_setresgid;
+	__syscall(group ? SYS_getresgid : SYS_getresuid, &r, &e, &s);
+	int kept;
+	if (nr == SYS_setuid || nr == SYS_setgid) kept = (unsigned)id == e;
+	else if (nr == SYS_setreuid || nr == SYS_setregid) kept = same(id, r) && same(eid, e);
+	else kept = same(id, r) && same(eid, e) && same(sid, s);
+	return kept ? 0 : -EPERM;
 }
 
 /* The app's seccomp filter kills on a blocked syscall; ENOSYS is what callers have a fallback for. */

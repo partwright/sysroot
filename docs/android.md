@@ -33,8 +33,21 @@ a program dying on the phone first.
   interpreter into the sysroot, else to `/system/bin`. A program run by such a path, as
   `subprocess.run(["/usr/bin/env", ...])` or a Makefile's `/bin/bash`, maps into the sysroot only:
   `execvp` tries every `PATH` entry, and a `/system/bin` fallback there ran Android's mksh for a
-  bare `sh` (npm's scripts, node's spawn) before the sysroot's entry came up. Only `execve` maps:
-  `stat` and `access` still answer for Android, so `[ -x /usr/bin/env ]` says no.
+  bare `sh` (npm's scripts, node's spawn) before the sysroot's entry came up. Outside the Linux-only
+  folders below only `execve` maps: `stat` and `access` of `/bin/bash` still answer for Android.
+- **Linux-only folders:** Android has no `/usr`, `/var`, `/opt`, `/home`, `/srv`, `/run`, `/root` or
+  `/media`, so a path under one can only mean the sysroot's, and packages compile such paths in:
+  figlet found no font in `/usr/share/figlet`, fortune no file in `/usr/share/fortune`, nethack's
+  launcher could not `cd /var/games/nethack`. `open`, `fopen`, `stat`, `access` and `chdir` take
+  such a path into the sysroot without asking Android. Not mapped: `/etc`, `/bin` and `/tmp`, which
+  Android has, beyond the files named here; and calls that write a name (`mkdir`, `rename`,
+  `unlink`, a socket's `bind`).
+- **`set*id`:** the filter traps `setuid`, `setgid`, their `re` and `res` forms and `setgroups`, and
+  musl makes those calls with every signal blocked, where a trap kills instead of reaching the
+  handler: nethack, dropping privileges it never had, died of SIGSYS at start. Ours answers without
+  the syscall, 0 when nothing would change and `EPERM` otherwise, as the kernel would; `setgroups`
+  is `EPERM`. `setfsuid` and `setfsgid`, which ncurses calls around every terminfo read at a trap
+  each, answer with the effective id.
 - **Thread stacks:** SELinux refuses to make a page executable when it has merged with the running
   thread's stack. Java asks for threads without a guard page and died on that two starts in three,
   so our musl gives every thread at least one.

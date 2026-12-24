@@ -5,6 +5,7 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <grp.h>
 #include <limits.h>
 #include <pthread.h>
 #include <pwd.h>
@@ -18,6 +19,7 @@
 #include <linux/filter.h>
 #include <linux/seccomp.h>
 #include <netinet/in.h>
+#include <sys/fsuid.h>
 #include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -66,21 +68,32 @@ static const char *number(int n) {
 
 static void *idle(void *arg) { return arg; }
 
-/* Blocks accept as Android's filter does, then connects to itself; 0 when accept() still works. */
-static int accept_filtered(void) {
+/* Traps one syscall for this process, as Android's filter does; 0 when the filter is in. */
+static int trap(int nr) {
     struct sock_filter code[] = {
         BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
-        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_accept, 0, 1),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, nr, 0, 1),
         BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP),
         BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
     };
     struct sock_fprog filter = {sizeof code / sizeof *code, code};
+    return prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &filter);
+}
+
+/* musl makes set*id calls with every signal blocked, where a trap kills; 0 when setuid() returns. */
+static int setuid_filtered(void) {
+    if (trap(SYS_setuid)) return 3;
+    return setuid(getuid()) ? errno : 0;
+}
+
+/* Blocks accept, then connects to itself; 0 when accept() still works. */
+static int accept_filtered(void) {
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
     socklen_t len = sizeof a;
     int server = socket(AF_INET, SOCK_STREAM, 0), client = socket(AF_INET, SOCK_STREAM, 0);
     if (bind(server, (void *)&a, len) || listen(server, 1) || getsockname(server, (void *)&a, &len)) return 1;
     if (connect(client, (void *)&a, len)) return 2;
-    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &filter)) return 3;
+    if (trap(SYS_accept)) return 3;
     if (syscall(SYS_accept, server, 0, 0) != -1 || errno != ENOSYS) return 4;
     return accept(server, 0, 0) < 0 ? errno : 0;
 }
@@ -163,6 +176,20 @@ int main(int argc, char **argv) {
     expect("/etc/resolv.conf is the sysroot's", buf, "nameserver 192.0.2.1\n");
     struct passwd *pw = getpwuid(4242);
     expect("getpwuid reads the sysroot's passwd", pw ? pw->pw_dir : "", "/tools-home");
+    FILE *data = fopen("/var/probe/data", "r");
+    expect("a file under /var is the sysroot's", data && fgets(buf, sizeof buf, data) ? buf : "", "probe\n");
+    struct stat st;
+    expect("stat and access find it there", number(!stat("/var/probe/data", &st) && !access("/var/probe/data", R_OK)), "1");
+    int here = open(".", O_RDONLY);
+    expect("chdir goes there", number(!chdir("/var/probe") && !access("data", R_OK) && !fchdir(here)), "1");
+    expect("a set*id that changes nothing succeeds", number(!setuid(getuid()) && !setgid(getgid()) && !setreuid(-1, -1)), "1");
+    expect("one that would change an id is refused", number(setuid(getuid() + 1) < 0 && errno == EPERM), "1");
+    expect("setgroups is refused", number(setgroups(0, 0) < 0 && errno == EPERM), "1");
+    expect("setfsuid answers with the effective id", number(setfsuid(getuid()) == geteuid() && setfsgid(getgid()) == getegid()), "1");
+    pid = fork();
+    if (!pid) _exit(setuid_filtered());
+    waitpid(pid, &status, 0);
+    expect("setuid() survives a filter that traps it", number(WIFEXITED(status) ? WEXITSTATUS(status) : 1000 + WTERMSIG(status)), "0");
     pthread_attr_t attr;
     pthread_t thread;
     size_t guard = 0;

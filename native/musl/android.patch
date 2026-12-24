@@ -54,7 +54,7 @@ diff -ru a/src/fcntl/open.c b/src/fcntl/open.c
  	}
  
 -	int fd = __sys_open_cp(filename, flags, mode);
-+	char redirect[ANDROID_PATH_BUF];
++	char redirect[ANDROID_REDIRECT_BUF];
 +	int fd = __sys_open_cp(__android_path(filename, redirect), flags, mode);
  	if (fd>=0 && (flags & O_CLOEXEC))
  		__syscall(SYS_fcntl, fd, F_SETFD, FD_CLOEXEC);
@@ -75,9 +75,57 @@ diff -ru a/src/fcntl/openat.c b/src/fcntl/openat.c
  	}
  
 -	return syscall_cp(SYS_openat, fd, filename, flags|O_LARGEFILE, mode);
-+	char redirect[ANDROID_PATH_BUF];
++	char redirect[ANDROID_REDIRECT_BUF];
 +	return syscall_cp(SYS_openat, fd, __android_path(filename, redirect), flags|O_LARGEFILE, mode);
  }
+diff -ru a/src/linux/setfsgid.c b/src/linux/setfsgid.c
+--- a/src/linux/setfsgid.c
++++ b/src/linux/setfsgid.c
+@@ -1,7 +1,10 @@
+ #include <sys/fsuid.h>
+ #include "syscall.h"
++#include "android.h"
+ 
+ int setfsgid(gid_t gid)
+ {
++	/* Trapped in an app, where it is the effective id and stays it; ncurses asks at every terminfo read. */
++	if (__android_sandboxed()) return __syscall(SYS_getegid);
+ 	return syscall(SYS_setfsgid, gid);
+ }
+diff -ru a/src/linux/setfsuid.c b/src/linux/setfsuid.c
+--- a/src/linux/setfsuid.c
++++ b/src/linux/setfsuid.c
+@@ -1,7 +1,10 @@
+ #include <sys/fsuid.h>
+ #include "syscall.h"
++#include "android.h"
+ 
+ int setfsuid(uid_t uid)
+ {
++	/* Trapped in an app, where it is the effective id and stays it; ncurses asks at every terminfo read. */
++	if (__android_sandboxed()) return __syscall(SYS_geteuid);
+ 	return syscall(SYS_setfsuid, uid);
+ }
+diff -ru a/src/linux/setgroups.c b/src/linux/setgroups.c
+--- a/src/linux/setgroups.c
++++ b/src/linux/setgroups.c
+@@ -3,6 +3,7 @@
+ #include <signal.h>
+ #include "syscall.h"
+ #include "libc.h"
++#include "android.h"
+ 
+ struct ctx {
+ 	size_t count;
+@@ -28,6 +29,8 @@
+ 
+ int setgroups(size_t count, const gid_t list[])
+ {
++	/* Trapped like set*id, and never an app's to change. */
++	if (__android_sandboxed()) return __syscall_ret(-EPERM);
+ 	/* ret is initially nonzero so that failure of the first thread does not
+ 	 * trigger the safety kill above. */
+ 	struct ctx c = { .count = count, .list = list, .ret = 1 };
 diff -ru a/src/mman/shm_open.c b/src/mman/shm_open.c
 --- a/src/mman/shm_open.c
 +++ b/src/mman/shm_open.c
@@ -146,7 +194,7 @@ diff -ru a/src/network/resolvconf.c b/src/network/resolvconf.c
  	if (search) *search = 0;
  
 -	f = __fopen_rb_ca("/etc/resolv.conf", &_f, _buf, sizeof _buf);
-+	char path[ANDROID_PATH_BUF];
++	char path[ANDROID_REDIRECT_BUF];
 +	f = __fopen_rb_ca(__android_path("/etc/resolv.conf", path), &_f, _buf, sizeof _buf);
  	if (!f) switch (errno) {
  	case ENOENT:
@@ -210,6 +258,26 @@ diff -ru a/src/process/posix_spawn.c b/src/process/posix_spawn.c
  
  	return ec;
  }
+diff -ru a/src/stat/fstatat.c b/src/stat/fstatat.c
+--- a/src/stat/fstatat.c
++++ b/src/stat/fstatat.c
+@@ -6,6 +6,7 @@
+ #include <stdint.h>
+ #include <sys/sysmacros.h>
+ #include "syscall.h"
++#include "android.h"
+ 
+ struct statx {
+ 	uint32_t stx_mask;
+@@ -138,6 +139,8 @@
+ 
+ int __fstatat(int fd, const char *restrict path, struct stat *restrict st, int flag)
+ {
++	char redirect[ANDROID_REDIRECT_BUF];
++	path = __android_path(path, redirect);
+ 	int ret;
+ #ifdef SYS_fstatat
+ 	if (sizeof((struct kstat){0}.st_atime_sec) < sizeof(time_t)) {
 diff -ru a/src/stdio/fopen.c b/src/stdio/fopen.c
 --- a/src/stdio/fopen.c
 +++ b/src/stdio/fopen.c
@@ -224,7 +292,7 @@ diff -ru a/src/stdio/fopen.c b/src/stdio/fopen.c
  	flags = __fmodeflags(mode);
  
 -	fd = sys_open(filename, flags, 0666);
-+	char redirect[ANDROID_PATH_BUF];
++	char redirect[ANDROID_REDIRECT_BUF];
 +	fd = sys_open(__android_path(filename, redirect), flags, 0666);
  	if (fd < 0) return 0;
  	if (flags & O_CLOEXEC)
@@ -291,10 +359,60 @@ diff -ru a/src/thread/sem_open.c b/src/thread/sem_open.c
  		unlink(tmp);
  		if (!e) break;
  		munmap(map, sizeof(sem_t));
+diff -ru a/src/unistd/access.c b/src/unistd/access.c
+--- a/src/unistd/access.c
++++ b/src/unistd/access.c
+@@ -1,9 +1,12 @@
+ #include <unistd.h>
+ #include <fcntl.h>
+ #include "syscall.h"
++#include "android.h"
+ 
+ int access(const char *filename, int amode)
+ {
++	char redirect[ANDROID_REDIRECT_BUF];
++	filename = __android_path(filename, redirect);
+ #ifdef SYS_access
+ 	return syscall(SYS_access, filename, amode);
+ #else
+diff -ru a/src/unistd/chdir.c b/src/unistd/chdir.c
+--- a/src/unistd/chdir.c
++++ b/src/unistd/chdir.c
+@@ -1,7 +1,9 @@
+ #include <unistd.h>
+ #include "syscall.h"
++#include "android.h"
+ 
+ int chdir(const char *path)
+ {
+-	return syscall(SYS_chdir, path);
++	char redirect[ANDROID_REDIRECT_BUF];
++	return syscall(SYS_chdir, __android_path(path, redirect));
+ }
+diff -ru a/src/unistd/faccessat.c b/src/unistd/faccessat.c
+--- a/src/unistd/faccessat.c
++++ b/src/unistd/faccessat.c
+@@ -3,6 +3,7 @@
+ #include <sys/wait.h>
+ #include "syscall.h"
+ #include "pthread_impl.h"
++#include "android.h"
+ 
+ struct ctx {
+ 	int fd;
+@@ -25,6 +26,8 @@
+ 
+ int faccessat(int fd, const char *filename, int amode, int flag)
+ {
++	char redirect[ANDROID_REDIRECT_BUF];
++	filename = __android_path(filename, redirect);
+ 	if (flag) {
+ 		int ret = __syscall(SYS_faccessat2, fd, filename, amode, flag);
+ 		if (ret != -ENOSYS) return __syscall_ret(ret);
 diff -ru a/src/unistd/link.c b/src/unistd/link.c
 --- a/src/unistd/link.c
 +++ b/src/unistd/link.c
-@@ -1,6 +1,7 @@
+@@ -1,12 +1,9 @@
  #include <unistd.h>
  #include <fcntl.h>
  #include "syscall.h"
@@ -302,7 +420,6 @@ diff -ru a/src/unistd/link.c b/src/unistd/link.c
  
  int link(const char *existing, const char *new)
  {
-@@ -7,6 +8,2 @@
 -#ifdef SYS_link
 -	return syscall(SYS_link, existing, new);
 -#else
@@ -313,14 +430,13 @@ diff -ru a/src/unistd/link.c b/src/unistd/link.c
 diff -ru a/src/unistd/linkat.c b/src/unistd/linkat.c
 --- a/src/unistd/linkat.c
 +++ b/src/unistd/linkat.c
-@@ -1,5 +1,6 @@
+@@ -1,7 +1,8 @@
  #include <unistd.h>
  #include "syscall.h"
 +#include "android.h"
  
  int linkat(int fd1, const char *existing, int fd2, const char *new, int flag)
  {
-@@ -6,2 +7,2 @@
 -	return syscall(SYS_linkat, fd1, existing, fd2, new, flag);
 +	return __syscall_ret(__android_linkat(fd1, existing, fd2, new, flag));
  }
@@ -367,3 +483,22 @@ diff -ru a/src/unistd/readlinkat.c b/src/unistd/readlinkat.c
  	char dummy[1];
  	if (!bufsize) {
  		buf = dummy;
+diff -ru a/src/unistd/setxid.c b/src/unistd/setxid.c
+--- a/src/unistd/setxid.c
++++ b/src/unistd/setxid.c
+@@ -2,6 +2,7 @@
+ #include <signal.h>
+ #include "syscall.h"
+ #include "libc.h"
++#include "android.h"
+ 
+ struct ctx {
+ 	int id, eid, sid;
+@@ -26,6 +27,7 @@
+ 
+ int __setxid(int nr, int id, int eid, int sid)
+ {
++	if (__android_sandboxed()) return __syscall_ret(__android_setxid(nr, id, eid, sid));
+ 	/* ret is initially nonzero so that failure of the first thread does not
+ 	 * trigger the safety kill above. */
+ 	struct ctx c = { .nr = nr, .id = id, .eid = eid, .sid = sid, .ret = 1 };

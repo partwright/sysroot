@@ -4,7 +4,7 @@ plugins {
 
 // The version a release tags (docs/releasing.md); consumers pin the tag, not this.
 group = "ink.partwright"
-version = "0.1.4"
+version = "0.1.5"
 
 dependencies {
     implementation(libs.commons.compress)

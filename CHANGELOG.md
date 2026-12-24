@@ -1,5 +1,16 @@
 # sysroot
 
+## 0.1.5 - 2026-12-24
+
+A new loader: bump the tag and its sha256.
+
+- Paths under `/usr`, `/var`, `/opt`, `/home`, `/srv`, `/run`, `/root` and `/media` open, stat and
+  `chdir` into the sysroot, so a package's compiled-in data folder is found: figlet, fortune and
+  nethack run as packaged.
+- `setuid`, `setgid`, their `re` and `res` forms, `setgroups`, `setfsuid` and `setfsgid` answer
+  without the syscall Android's filter traps; a program that drops privileges no longer dies of
+  SIGSYS.
+
 ## 0.1.4 - 2026-12-23
 
 A new loader: bump the tag and its sha256.
