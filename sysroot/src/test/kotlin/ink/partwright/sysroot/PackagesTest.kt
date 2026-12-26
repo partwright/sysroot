@@ -294,7 +294,7 @@ private fun put(tar: TarArchiveOutputStream, name: String, entry: Entry): Long {
 }
 
 /** The 64-byte header and one program header an ELF loader reads first. */
-private fun fakeElf(interpreter: Boolean, named: String = "/lib/ld-musl-aarch64.so.1"): ByteArray =
+internal fun fakeElf(interpreter: Boolean, named: String = "/lib/ld-musl-aarch64.so.1"): ByteArray =
     ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN).apply {
         put(byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte(), 2, 1, 1))
         putLong(0x20, 64)

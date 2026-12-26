@@ -128,4 +128,61 @@ class SysrootTest {
         val lock = PackageLock.parse("# c\nbranch v3.24\npython main python3\npatchelf main patchelf\n")
         assertEquals(listOf(LockedPackage("main", "python3")), lock.groups["python"])
     }
+
+    private val stock = "/lib/ld-musl-aarch64.so.1"
+    private val tools = File(base, "toolchain/bin").apply { mkdirs() }
+
+    private fun program(name: String, interpreter: String) = File(tools, name).apply {
+        writeBytes(fakeElf(true, interpreter))
+        setExecutable(true)
+    }
+
+    private fun patching(vararg folders: File) =
+        Sysroot(root, native, { emptyList() }, patchFolders = { folders.toList() })
+
+    private fun Sysroot.patched() = patchPrograms { programs ->
+        programs.forEach {
+            check("broken" !in it.name) { "patchelf failed" }
+            it.writeBytes(fakeElf(true, loader.path))
+        }
+    }
+
+    private fun havePatchelf() = File(root, "usr/bin/patchelf").apply { parentFile.mkdirs() }.writeText("x")
+
+    @Test
+    fun `programs naming the stock loader get ours, others and links stay`() {
+        havePatchelf()
+        val rustc = program("rustc", stock)
+        val glibc = program("glibc", "/lib/ld-linux-aarch64.so.1")
+        val data = File(tools, "notes").apply { writeBytes(fakeElf(true, stock)) }
+        val outside = File(base, "outside").apply { writeBytes(fakeElf(true, stock)) }.apply { setExecutable(true) }
+        Files.createSymbolicLink(File(tools, "link").toPath(), outside.toPath())
+        val sysroot = patching(tools, File(base, "absent"))
+        assertEquals(emptyMap(), sysroot.patched())
+        assertEquals(sysroot.loader.path, interpreter(rustc))
+        assertTrue(rustc.canExecute())
+        assertEquals("/lib/ld-linux-aarch64.so.1", interpreter(glibc))
+        assertEquals(listOf(stock, stock), listOf(data, outside).map { interpreter(it) })
+    }
+
+    @Test
+    fun `a program that cannot be patched is named and left whole, the rest are patched`() {
+        havePatchelf()
+        val broken = program("broken", stock)
+        val cargo = program("cargo", stock)
+        val sysroot = patching(tools)
+        assertEquals(setOf(broken), sysroot.patched().keys)
+        assertEquals(stock, interpreter(broken))
+        assertEquals(sysroot.loader.path, interpreter(cargo))
+        assertEquals(setOf("broken", "cargo"), tools.list().orEmpty().toSet())
+    }
+
+    @Test
+    fun `no folders, or no patchelf yet, patches nothing`() {
+        val rustc = program("rustc", stock)
+        assertEquals(emptyMap(), patching(tools).patched())
+        havePatchelf()
+        assertEquals(emptyMap(), patching().patched())
+        assertEquals(stock, interpreter(rustc))
+    }
 }

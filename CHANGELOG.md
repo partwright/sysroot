@@ -1,5 +1,13 @@
 # sysroot
 
+## Unreleased
+
+The loader is the same bytes. Nothing changes for an app that does not ask for it.
+
+- `Sysroot(patchFolders = ...)` and `patchPrograms()`: programs installed by hand, a Rust toolchain
+  say, get our loader as their interpreter, so static programs can start them: rustup's proxies,
+  cargo's build scripts, Go's execs. Off unless an app names folders.
+
 ## 0.1.5 - 2026-12-24
 
 A new loader: bump the tag and its sha256.

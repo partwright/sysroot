@@ -52,3 +52,6 @@ reproducible build makes possible.
    ```
 
    Call `prepare()` again after a network change: it rewrites resolv.conf.
+7. Optional, for toolchains installed by hand: pass `patchFolders = { listOf(<bin folders>) }` and
+   call `patchPrograms()` before a session; it returns the programs it could not patch, and why
+   ([android.md](android.md)).

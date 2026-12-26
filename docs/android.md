@@ -13,6 +13,12 @@ a program dying on the phone first.
   through the loader, rewrites it to the sysroot's copy of our loader, so the kernel starts a tool
   by itself and `ps` shows its name. patchelf is never patched, since it would rewrite itself while
   mapped. A program nobody patched (uv's Python, a JDK) is started through the loader by `execve`.
+- **A static program's child:** a static program's `execve` never meets our musl, so the kernel
+  looks for the stock interpreter and answers `ENOENT`: rustup's proxies could not start `rustc`,
+  nor could any crate's build script. `Sysroot.patchPrograms()` rewrites the interpreter of programs
+  directly in the folders an app passes as `patchFolders`, as the installer does for packages. Off
+  by default, since it changes files the app did not install: a checksum over them, or an updater
+  that patches binaries, sees a difference. A program installed later waits for the next call.
 - **`/proc/self/exe`:** a program started through the loader would read the loader's path there and
   start the loader in its own place: Claude's embedded ugrep and bfs died on `cannot load -G`, the
   JDK on `cannot load -version`. `readlink`, `realpath` and `open` answer with the program. Reads of

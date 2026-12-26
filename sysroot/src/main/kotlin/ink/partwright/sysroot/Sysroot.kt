@@ -16,7 +16,9 @@ open class Sysroot(
     private val resolvers: () -> List<String>,
     /** For the passwd entry getpwuid answers from; null writes none, as JVM tests do. */
     private val uid: Int? = null,
-    private val passwdHome: File? = null
+    private val passwdHome: File? = null,
+    /** Folders whose programs [patchPrograms] may rewrite; empty, the default, leaves every program as it came. */
+    internal val patchFolders: () -> List<File> = { emptyList() }
 ) {
     val loader = File(root, "lib/ld-musl-aarch64.so.1")
     val resolvConf = File(root, "etc/resolv.conf")
