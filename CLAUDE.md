@@ -31,4 +31,5 @@ ignored by the lab repo, Apache-2.0.
 
 [design.md](docs/design.md), [loader.md](docs/loader.md), [android.md](docs/android.md),
 [packages.md](docs/packages.md), [containers.md](docs/containers.md),
-[consuming.md](docs/consuming.md), [releasing.md](docs/releasing.md).
+[consuming.md](docs/consuming.md), [releasing.md](docs/releasing.md),
+[research/glibc.md](docs/research/glibc.md): Debian images without proot.
