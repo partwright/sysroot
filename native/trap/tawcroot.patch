@@ -1,0 +1,44 @@
+accept answered on arm64 as on x86-64, since Android blocks it on both; registers typed as musl has them.
+diff --git a/tawcroot/include/arch/aarch64.h b/tawcroot/include/arch/aarch64.h
+index b56b005..088a998 100644
+--- a/tawcroot/include/arch/aarch64.h
++++ b/tawcroot/include/arch/aarch64.h
+@@ -23,7 +23,7 @@
+ static inline void tawcroot_arch_read_args(const ucontext_t *uc,
+ 					   tawcroot_syscall_args *out)
+ {
+-	const __u64 *r = uc->uc_mcontext.regs;
++	const __typeof__(uc->uc_mcontext.regs[0]) *r = uc->uc_mcontext.regs;
+ 	out->nr = (long)uc->uc_mcontext.regs[8];
+ 	out->a  = (long)r[0];
+ 	out->b  = (long)r[1];
+diff --git a/tawcroot/src/syscalls_socket.c b/tawcroot/src/syscalls_socket.c
+index 995e19f..cf24422 100644
+--- a/tawcroot/src/syscalls_socket.c
++++ b/tawcroot/src/syscalls_socket.c
+@@ -884,7 +884,6 @@ static long handle_getpeername(const tawcroot_syscall_args *args,
+ 				    args->b, args->c);
+ }
+ 
+-#if defined(__x86_64__)
+ /* Legacy `accept` is RET_TRAP'd by Android's untrusted_app filter (it
+  * allows only `accept4`), and glibc still issues it for code that
+  * predates SOCK_CLOEXEC; gpg-agent busy-loops on ENOSYS. Hand it off
+@@ -902,7 +901,6 @@ static long handle_accept(const tawcroot_syscall_args *args, ucontext_t *uc)
+ 	/* No slot: a wait may always return early. */
+ 	return rv == TAWC_EAGAIN ? TAWC_EINTR : rv;
+ }
+-#endif
+ 
+ /* struct ucred mirror (SO_PEERCRED out-value): pid, uid, gid — three
+  * 32-bit words. */
+@@ -1017,9 +1015,7 @@ void tawcroot_socket_register(void)
+ 	tawcroot_dispatch_install(TAWC_SYS_socket,      handle_socket);
+ 	tawcroot_dispatch_install(TAWC_SYS_bind,        handle_bind);
+ 	tawcroot_dispatch_install(TAWC_SYS_connect,     handle_connect);
+-#if defined(__x86_64__)
+ 	tawcroot_dispatch_install(TAWC_SYS_accept,      handle_accept);
+-#endif
+ 	tawcroot_handoff_register_post(TAWC_HANDOFF_POST_SOCK, sock_post);
+ 	tawcroot_dispatch_install(TAWC_SYS_sendto,      handle_sendto);
+ 	tawcroot_dispatch_install(TAWC_SYS_sendmsg,     handle_sendmsg);

@@ -1,4 +1,5 @@
-/* Runs inside a scratch root under the freshly built container loader; HOST is that root's path. */
+/* Runs inside a scratch root under a freshly built container engine: the jail's loader, or with TRAP
+ * tawcroot, which starts static programs too. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -65,7 +66,9 @@ static void paths(void) {
     check("raw syscall()", syscall(SYS_faccessat, AT_FDCWD, "/etc/inside", R_OK) == 0);
     mkdir("a", 0755), mkdir("a/b", 0755), symlink("a/b", "s"), put("a/w", "in a");
     check(".. after a symlink is the kernel's", !strcmp(slurp("s/../w"), "in a"));
+#ifndef TRAP
     check("chroot to / only", !chroot("/") && chroot("/tmp") == -1 && errno == EPERM);
+#endif
     check("everything is root's", !stat("a", &st) && !st.st_uid && !st.st_gid && !getuid());
 }
 
@@ -93,7 +96,12 @@ static void sockets(void) {
     memcpy(sa->sun_path, "/tmp/", 5);
     int s = socket(AF_UNIX, SOCK_STREAM, 0), c = socket(AF_UNIX, SOCK_STREAM, 0);
     check("bind, a name of 90 bytes", !bind(s, (void *)sa, sizeof *sa) && !listen(s, 1));
+#ifdef TRAP
+    /* The kernel itself refuses the longer length. */
+    check("connect", !connect(c, (void *)sa, sizeof *sa));
+#else
     check("connect, sockaddr_storage", !connect(c, (void *)sa, sizeof room));
+#endif
     int a = accept(s, 0, 0);
     check("accept", a >= 0 && write(c, "hi", 2) == 2 && read(a, got, 2) == 2 && !strcmp(got, "hi"));
     check("connect to nothing is an error", connect(c, 0, 16) == -1 && errno == EFAULT);
@@ -104,7 +112,11 @@ static void programs(void) {
     check("spawn", spawn("/bin/t", self) == 7);
     check("script, its argument and path", spawn("/bin/script", script) == 8);
     check("missing", spawn("/bin/none", self) == -ENOENT);
+#ifdef TRAP
+    check("static", spawn("/bin/static", self) == 0);
+#else
     check("static refused", spawn("/bin/static", self) == -EACCES);
+#endif
     size_t n = 20000;
     char **many = calloc(n + 1, sizeof *many);
     for (size_t i = 0; i < n; i++) many[i] = i == 1 ? "count" : "x";

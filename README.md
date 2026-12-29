@@ -54,8 +54,8 @@ installer.install(setOf("python"))
 into an app, the lock and the pins: [docs/consuming.md](docs/consuming.md); how it is cut:
 [docs/design.md](docs/design.md).
 
-An Alpine-based Docker image runs in the same storage, with no root and no isolation either:
-[docs/containers.md](docs/containers.md).
+A Docker image, Alpine's or Debian's, runs in the same storage, with no root and no isolation
+either: [docs/containers.md](docs/containers.md).
 
 ## Contact
 

@@ -1,7 +1,7 @@
 # The GitHub release of a pushed tag (docs/releasing.md): scripts/release.sh refuses a version the
 # Gradle build or the CHANGELOG lacks, gates with the loader's build and test, and builds with
 # dist.sh; the assets go up with that section as the notes. scripts/publish.sh pushes the tag.
-# Started by hand with a tag, it rebuilds that tag and fails unless both loaders hash to the
+# Started by hand with a tag, it rebuilds that tag and fails unless its binaries hash to the
 # published SHA256SUMS: the clean-room check, uploading nothing.
 name: release
 
@@ -40,7 +40,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "$GITHUB_REF_NAME" --notes-file notes.md libldmusl.so libldjail.so COPYRIGHT.musl SHA256SUMS
+            --title "$GITHUB_REF_NAME" --notes-file notes.md \
+            libldmusl.so libldjail.so libtawcroot.so COPYRIGHT.musl COPYRIGHT.tawcroot SHA256SUMS
 
   verify:
     if: github.event_name == 'workflow_dispatch'

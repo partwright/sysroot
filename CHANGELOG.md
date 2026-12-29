@@ -1,5 +1,15 @@
 # sysroot
 
+## Unreleased
+
+The loader is the same bytes. Nothing changes for an app that does not ask for it.
+
+- `scripts/container.py` runs images not built on musl, Debian's and Ubuntu's among them, on a
+  second engine, `libtawcroot.so`: [tawcroot](https://github.com/wmww/tawc) (MIT) at a pinned commit
+  with `accept` answered on arm64 ([docs/containers.md](docs/containers.md)).
+- A container gets the host's CA bundle when `SSL_CERT_FILE`, `CURL_CA_BUNDLE` or `GIT_SSL_CAINFO`
+  names one.
+
 ## 0.1.7 - 2026-12-29
 
 The loader is the same bytes. Nothing changes for an app that does not ask for it.

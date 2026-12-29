@@ -170,8 +170,9 @@ verified:
 
 - **`debian:13`**: `apt-get install git golang-go redis-server file` in 43 s; a static Go program
   with 200 goroutines, a child process and HTTPS; Redis serving `redis-benchmark`; git over HTTPS
-  from GitLab and Debian. From GitHub git fails with "certificate signer not trusted", under proot
-  too, while `openssl` accepts GitHub's chain: Debian's git or its GnuTLS, not the trap.
+  from GitLab and Debian. GitHub was refused, "certificate signer not trusted", under proot too: the
+  app this ran in answers for GitHub with a CA of its own, which the image does not know. Not Debian
+  and not the trap; `container.py` now hands the host's bundle over.
 - **`python:3.14`**: `pip install torch numpy`, a matrix product on 8 threads and a backward pass;
   `multiprocessing` by fork, spawn and forkserver, a named semaphore, `DataLoader` workers, a hard
   link with a count of 2.
@@ -192,9 +193,9 @@ No program died with 159. Only git, MongoDB and the benchmark ran under proot fo
 Unknown: long sessions, Chromium, Playwright, programs that install their own SIGSYS handler, other
 phones and Android versions.
 
-## Next step
+## Outcome
 
-Ship it as an optional second backend: `pull` keeps musl images on the jail loader and hands the
-rest to tawcroot, pinned, built by our release with its MIT notice, the `accept` change offered
-upstream. The price is 22,000 lines of someone else's C to follow. Writing our own trap loses: the
+Built as the second engine of `container.py` ([containers.md](../containers.md)): the jail keeps
+musl images, tawcroot takes the rest. Alpine's gcc builds it after all, with musl's `struct statx`
+renamed. The price is 22,000 lines of someone else's C to follow. Writing our own trap lost: the
 prototype needed two guards removed, not a rewrite. proot stays the answer for what fails.
