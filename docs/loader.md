@@ -1,10 +1,11 @@
 # The loader
 
 Alpine's musl 1.2.6-r3 from Alpine 3.24, built from its own recipe by hand in
-[`native/musl/build.sh`](../native/musl/build.sh): no abuild, apk or root, so it runs on an arm64
-Linux host with gcc (the phone, with coderote's C tool) and in an arm64 Alpine container elsewhere
-([`build-loader.sh`](../scripts/build-loader.sh)). It checks the recipe's sha512sums, applies its
-patches, then ours ([`android.patch`](../native/musl/android.patch), calling
+[`native/musl/build.sh`](../native/musl/build.sh) from [`native/recipe.sh`](../native/recipe.sh),
+shared with the container loader ([containers.md](containers.md)): no abuild, apk or root, so it
+runs on an arm64 Linux host with gcc (the phone, with coderote's C tool) and in an arm64 Alpine
+container elsewhere ([`build-loader.sh`](../scripts/build-loader.sh)). It checks the recipe's
+sha512sums, applies its patches, then ours ([`android.patch`](../native/musl/android.patch), calling
 [`android.c`](../native/musl/android.c)), and takes abuild's default flags plus 16 KB segment
 alignment, which Android 15+ checks. The scratch folder is mapped out of the debug info
 (`-ffile-prefix-map`), so two runs give the same sha256; without it the build ID differed.

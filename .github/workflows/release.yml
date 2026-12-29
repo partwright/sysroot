@@ -1,7 +1,7 @@
 # The GitHub release of a pushed tag (docs/releasing.md): scripts/release.sh refuses a version the
 # Gradle build or the CHANGELOG lacks, gates with the loader's build and test, and builds with
 # dist.sh; the assets go up with that section as the notes. scripts/publish.sh pushes the tag.
-# Started by hand with a tag, it rebuilds that tag and fails unless the loader hashes to the
+# Started by hand with a tag, it rebuilds that tag and fails unless both loaders hash to the
 # published SHA256SUMS: the clean-room check, uploading nothing.
 name: release
 
@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "$GITHUB_REF_NAME" --notes-file notes.md libldmusl.so COPYRIGHT.musl SHA256SUMS
+            --title "$GITHUB_REF_NAME" --notes-file notes.md libldmusl.so libldjail.so COPYRIGHT.musl SHA256SUMS
 
   verify:
     if: github.event_name == 'workflow_dispatch'
@@ -60,13 +60,12 @@ jobs:
       # The tag's own gate and dist.sh: a tag older than scripts/release.sh rebuilds too.
       - name: Gate and build
         run: ./check.sh && LAB_DIST="$RUNNER_TEMP/rebuilt" ./dist.sh
-      - name: Same loader as the release
+      - name: Same loaders as the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP/published"
-          built=$(awk '$2 == "libldmusl.so" { print $1 }' "$RUNNER_TEMP/rebuilt/SHA256SUMS")
-          listed=$(awk '$2 == "libldmusl.so" { print $1 }' "$RUNNER_TEMP/published/SHA256SUMS")
-          echo "built $built, released $listed"
-          [[ -n "$built" && "$built" == "$listed" ]]
+          cat "$RUNNER_TEMP/rebuilt/SHA256SUMS"
+          [[ -s "$RUNNER_TEMP/rebuilt/SHA256SUMS" ]]
+          diff "$RUNNER_TEMP/published/SHA256SUMS" "$RUNNER_TEMP/rebuilt/SHA256SUMS"

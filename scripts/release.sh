@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The release assets of the tree this script sits in (docs/releasing.md): refuses a version the
-# Gradle build or the CHANGELOG lacks, runs the gate, then dist.sh; libldmusl.so, COPYRIGHT.musl,
+# Gradle build or the CHANGELOG lacks, runs the gate, then dist.sh; the loaders, COPYRIGHT.musl,
 # SHA256SUMS and the CHANGELOG's section as notes.md in OUT. Run by the release workflow on a
 # pushed tag and by `scripts/publish.sh --dry-run`, so both build alike.
 #   scripts/release.sh VERSION OUT

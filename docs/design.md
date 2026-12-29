@@ -18,6 +18,9 @@ What a consuming app gets, what it keeps, and why the library is cut where it is
   - `Fetcher`, `HttpsFetcher`, `VerificationException`: the download seam. `HttpsFetcher` is HTTPS
     only, redirects only to hosts the caller names, resumes a partial file.
 
+- **Containers**, optional: `libldjail.so` and `scripts/container.py`, Alpine-based Docker images in
+  app storage ([containers.md](containers.md)). No Kotlin for it.
+
 ## What stays in the app
 
 targetSdk 28 (since 29 an app may not `execve` or `mmap(PROT_EXEC)` its own data files, SELinux's

@@ -1,0 +1,132 @@
+--- a/ldso/dynlink.c
++++ b/ldso/dynlink.c
+@@ -1906,6 +1906,7 @@
+ 			dprintf(2, "%s: %s: Not a valid dynamic program\n", ldname, argv[0]);
+ 			_exit(1);
+ 		}
++		__jail_set_program(fd);
+ 		close(fd);
+ 		ldso.name = ldname;
+ 		app.name = argv[0];
+@@ -2068,6 +2069,8 @@
+ 
+ 	if (replace_argv0) argv[0] = replace_argv0;
+ 
++	__jail_start();
++
+ 	errno = 0;
+ 
+ 	CRTJMP((void *)aux[AT_ENTRY], argv-1);
+--- a/src/internal/syscall.h
++++ b/src/internal/syscall.h
+@@ -27,6 +27,8 @@
+ 	__syscall_cp(syscall_arg_t, syscall_arg_t, syscall_arg_t, syscall_arg_t,
+ 	             syscall_arg_t, syscall_arg_t, syscall_arg_t);
+ 
++#include "jail.h"
++#ifdef JAIL_RAW
+ #define __syscall1(n,a) __syscall1(n,__scc(a))
+ #define __syscall2(n,a,b) __syscall2(n,__scc(a),__scc(b))
+ #define __syscall3(n,a,b,c) __syscall3(n,__scc(a),__scc(b),__scc(c))
+@@ -33,6 +35,15 @@
+ #define __syscall4(n,a,b,c,d) __syscall4(n,__scc(a),__scc(b),__scc(c),__scc(d))
+ #define __syscall5(n,a,b,c,d,e) __syscall5(n,__scc(a),__scc(b),__scc(c),__scc(d),__scc(e))
+ #define __syscall6(n,a,b,c,d,e,f) __syscall6(n,__scc(a),__scc(b),__scc(c),__scc(d),__scc(e),__scc(f))
++#else
++#define __syscall0(n) __jailed(n,0,0,0,0,0,0)
++#define __syscall1(n,a) __jailed(n,__scc(a),0,0,0,0,0)
++#define __syscall2(n,a,b) __jailed(n,__scc(a),__scc(b),0,0,0,0)
++#define __syscall3(n,a,b,c) __jailed(n,__scc(a),__scc(b),__scc(c),0,0,0)
++#define __syscall4(n,a,b,c,d) __jailed(n,__scc(a),__scc(b),__scc(c),__scc(d),0,0)
++#define __syscall5(n,a,b,c,d,e) __jailed(n,__scc(a),__scc(b),__scc(c),__scc(d),__scc(e),0)
++#define __syscall6(n,a,b,c,d,e,f) __jailed(n,__scc(a),__scc(b),__scc(c),__scc(d),__scc(e),__scc(f))
++#endif
+ #define __syscall7(n,a,b,c,d,e,f,g) __syscall7(n,__scc(a),__scc(b),__scc(c),__scc(d),__scc(e),__scc(f),__scc(g))
+ 
+ #define __SYSCALL_NARGS_X(a,b,c,d,e,f,g,h,n,...) n
+--- a/src/process/posix_spawn.c
++++ b/src/process/posix_spawn.c
+@@ -6,6 +6,7 @@
+ #include <fcntl.h>
+ #include <errno.h>
+ #include <sys/wait.h>
++#include <sys/mman.h>
+ #include "syscall.h"
+ #include "lock.h"
+ #include "pthread_impl.h"
+@@ -172,7 +173,13 @@
+ 	char *const argv[restrict], char *const envp[restrict])
+ {
+ 	pid_t pid;
+-	char stack[1024+PATH_MAX];
++	size_t argc = 0;
++	while (argv && argv[argc]) argc++;
++	/* Mapped, not on our own stack: exec's paths and a rewritten argv as long as the caller's. */
++	size_t size = 1024+16*PATH_MAX+(argc+16)*sizeof *argv;
++	size = (size+PAGE_SIZE-1) & -PAGE_SIZE;
++	char *stack = mmap(0, size, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
++	if (stack == MAP_FAILED) return ENOMEM;
+ 	int ec=0, cs;
+ 	struct args args;
+ 
+@@ -195,7 +202,7 @@
+ 		goto fail;
+ 	}
+ 
+-	pid = __clone(child, stack+sizeof stack,
++	pid = __clone(child, stack+size,
+ 		CLONE_VM|CLONE_VFORK|SIGCHLD, &args);
+ 	close(args.p[1]);
+ 	UNLOCK(__abort_lock);
+@@ -214,6 +221,7 @@
+ fail:
+ 	pthread_sigmask(SIG_SETMASK, &args.oldmask, 0);
+ 	pthread_setcancelstate(cs, 0);
++	munmap(stack, size);
+ 
+ 	return ec;
+ }
+--- a/src/thread/__syscall_cp.c
++++ b/src/thread/__syscall_cp.c
+@@ -16,5 +16,11 @@
+                     syscall_arg_t u, syscall_arg_t v, syscall_arg_t w,
+                     syscall_arg_t x, syscall_arg_t y, syscall_arg_t z)
+ {
++	/* A cancellable accept or TCP connect stays cancellable. */
++	if (nr == SYS_accept) {
++		nr = SYS_accept4;
++		x = 0;
++	} else if (JAIL_NR(nr) && (nr != SYS_connect || (v && *(unsigned short *)v == 1)))
++		return __jail(nr, u, v, w, x, y, z);
+ 	return __syscall_cp_c(nr, u, v, w, x, y, z);
+ }
+--- a/src/thread/pthread_create.c
++++ b/src/thread/pthread_create.c
+@@ -285,7 +285,8 @@
+ 		}
+ 		guard = 0;
+ 	} else {
+-		guard = ROUND(attr._a_guardsize);
++		/* Never 0: SELinux bars a page merged with a stack from turning executable. */
++		guard = ROUND(attr._a_guardsize ? attr._a_guardsize : 1);
+ 		size = guard + ROUND(attr._a_stacksize
+ 			+ libc.tls_size +  __pthread_tsd_size);
+ 	}
+--- a/src/thread/sem_open.c
++++ b/src/thread/sem_open.c
+@@ -1,4 +1,5 @@
+ #include <semaphore.h>
++#include "syscall.h"
+ #include <sys/mman.h>
+ #include <limits.h>
+ #include <fcntl.h>
+@@ -128,7 +129,8 @@
+ 			goto fail;
+ 		}
+ 		close(fd);
+-		e = link(tmp, name) ? errno : 0;
++		/* SELinux bars hard links in app storage, and a copy would be another semaphore. */
++		e = -__syscall(SYS_renameat2, AT_FDCWD, tmp, AT_FDCWD, name, 1);
+ 		unlink(tmp);
+ 		if (!e) break;
+ 		munmap(map, sizeof(sem_t));

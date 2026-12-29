@@ -1,5 +1,13 @@
 # sysroot
 
+## 0.1.7 - 2026-12-29
+
+The loader is the same bytes. Nothing changes for an app that does not ask for it.
+
+- `scripts/container.py` and a second loader, `libldjail.so`: Alpine-based Docker images run in app
+  storage with no root, VM or tracer. It maps paths and does not isolate
+  ([docs/containers.md](docs/containers.md)).
+
 ## 0.1.6 - 2026-12-29
 
 The loader is the same bytes. Nothing changes for an app that does not ask for it.

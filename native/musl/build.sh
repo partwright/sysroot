@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Alpine's musl recipe by hand, so it needs no abuild, apk or root: the recipe's sources checked
-# against its sha512sums, its patches, then ours; its flags from abuild's default.conf. One build:
+# Alpine's musl recipe by hand (native/recipe.sh), so it needs no abuild, apk or root, then our patch.
 # test.c runs on a copy whose root slot names a scratch root (docs/loader.md).
 # Run by scripts/build-loader.sh, on an arm64 Alpine host or in an Alpine container; arm64 gcc, GNU
 # grep and patchelf on PATH. Env: ALPINE, MUSL_VERSION, NATIVE, OUT.
@@ -9,39 +8,13 @@ set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT
 cd "$work"
-get() { curl -fsSL -o "$2" "$1"; }
 
-# GitHub's mirror of aports: gitlab.alpinelinux.org answers CI runners with a 418 bot challenge.
-raw=https://raw.githubusercontent.com/alpinelinux/aports/$ALPINE-stable/main/musl
-get "$raw/APKBUILD" APKBUILD
-version=$(sed -n 's/^pkgver=//p' APKBUILD)
-release=$(sed -n 's/^pkgrel=//p' APKBUILD)
-[[ "$version-r$release" = "$MUSL_VERSION" ]] || { echo "aports has $version-r$release, pinned $MUSL_VERSION"; exit 1; }
-# A block of the recipe, one word per line: source= or sha512sums=.
-block() { sed -n "/^$1=\"/,/\"/p" APKBUILD | sed "s/^$1=//" | tr -d '"' | sed 's/^[[:space:]]*//' | grep .; }
-files=$(block source | grep -v '://')
-for f in $files; do get "$raw/$f" "$f"; done
-tarball=musl-$version.tar.gz
-# The Alpine mirror first: musl.libc.org refuses connections some days.
-get "https://distfiles.alpinelinux.org/distfiles/v$ALPINE/$tarball" "$tarball" ||
-    get "https://musl.libc.org/releases/$tarball" "$tarball"
-block sha512sums > sums
-sha512sum -c sums > sums.log || { cat sums.log; exit 1; }
-
-tar -xzf "$tarball"
-cd "musl-$version"
-for f in $files; do [[ $f = *.patch ]] && patch -p1 -s -i "../$f"; done
+. "$NATIVE/recipe.sh"
 patch -p1 -s -i "$NATIVE/musl/android.patch"
 cp "$NATIVE/musl/android.c" src/process/
 echo "$version" > VERSION
 cd ..
 
-# abuild's default.conf, less the -O the recipe drops so musl picks its own.
-# The scratch folder's name reaches the debug info and through it the build ID: mapped away, two
-# runs give the same bytes.
-export CFLAGS="-fstack-clash-protection -Wformat -Werror=format-security -ffile-prefix-map=$work=/build"
-export LDFLAGS="-Wl,--as-needed,-O1,--sort-common -Wl,-z,pack-relative-relocs \
--Wl,-z,max-page-size=16384 -Wl,-soname,libc.musl-aarch64.so.1"
 cp "$NATIVE/musl/android.h" "musl-$version/src/internal/android.h"
 (cd "musl-$version" && ./configure --prefix=/usr --sysconfdir=/etc --enable-debug > configure.log &&
     make -j"$(nproc)" > make.log 2>&1) || { tail -c 4000 "musl-$version/make.log"; exit 1; }
