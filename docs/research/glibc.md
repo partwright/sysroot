@@ -10,10 +10,11 @@ say so.
   seccomp filter of our own with an in-process SIGSYS handler ran Ubuntu's unmodified glibc 2.39
   under a rewritten root, at microseconds a call (verified, below).
 - The same mechanism does not care about libc, so it should also take static and Go programs, which
-  [our jail loader](../containers.md) refuses (verified in others' code, not run here).
+  [our jail loader](../containers.md) refuses (verified with a static Go program).
 - It exists:
   [tawcroot](https://github.com/wmww/tawc/tree/dbbb0028b95c229b61c32f65f5d3138e68b210e1/tawcroot),
-  MIT, freestanding C. **Try it before writing ours.**
+  MIT, freestanding C. **It passed our prototype**: stock Debian, Python and MySQL images run, after
+  removing two `#if` guards around `accept` ([Prototype](#prototype)).
 - The gain over proot is speed on file-heavy work and process starts, not new programs: proot
   already runs Debian images. If that slowness bothers nobody, build nothing.
 
@@ -124,7 +125,7 @@ about 200 lines of our C.
    loader's 2.8 µs and proot's 83 µs ([containers.md](../containers.md)) come from another harness:
    the trap is in the jail's class, not proot's; do not read it as faster than the jail.
 
-Not run: tawcroot, Cortex or any third-party program, a shell, `apt`, Python, Go, a static program.
+Real programs ran under tawcroot instead of the probe: [Prototype](#prototype).
 
 ## What it unlocks
 
@@ -134,8 +135,9 @@ Checked in PyPI's, Docker Hub's and Alpine 3.24's aarch64 indexes on the day (ve
   llvmlite, ray, triton, vllm, pymupdf, ctranslate2, xgboost, lightgbm, duckdb, playwright. Alpine
   packages none of the first five. It does package onnxruntime, OpenCV and scikit-learn, for its own
   Python only.
-- **Images with arm64 and no Alpine variant**: `mongo`, `mysql`. Alpine packages MariaDB instead of
-  MySQL, and neither MongoDB, Elasticsearch nor Swift.
+- **Images with arm64 and no Alpine variant**: `mysql`. `mongo` has none either, but `mongo:8`
+  cannot run on this phone, under proot included ([Prototype](#prototype)). Alpine packages MariaDB
+  instead of MySQL, and neither MongoDB, Elasticsearch nor Swift.
 - **Playwright's Firefox and WebKit**: [glibc
   only](https://github.com/microsoft/playwright/blob/main/docs/src/docker.md). Chromium is in Alpine
   already.
@@ -144,7 +146,7 @@ Checked in PyPI's, Docker Hub's and Alpine 3.24's aarch64 indexes on the day (ve
   it](https://github.com/wmww/tawc/blob/dbbb0028b95c229b61c32f65f5d3138e68b210e1/notes/tawcroot/status.md?plain=1#L90),
   so a browser runs without it.
 
-The list is short: machine learning in Python, and two databases. All of it can be tried under proot
+The list is short: machine learning in Python, and one database. All of it can be tried under proot
 today. [gcompat](https://git.adelielinux.org/adelie/gcompat) adds glibc's missing names to musl for
 programs already built. It may do for a small command-line tool, not for torch or a whole Debian
 root (inferred).
@@ -159,19 +161,40 @@ root (inferred).
 - (a) and a shipped, patched libc from (b) mean LGPL-2.1: publish the exact source, patches and
   build.
 
+## Prototype
+
+2026-12-29, same phone: tawcroot at the pinned commit, started by a scratch copy of `container.py`
+that leaves an image's absolute links as they are and binds `/dev`, `/proc` and `/sys`. Built on the
+phone with Zig's clang and GNU ld; gcc against musl's headers fails on a second `struct statx`. All
+verified:
+
+- **`debian:13`**: `apt-get install git golang-go redis-server file` in 43 s; a static Go program
+  with 200 goroutines, a child process and HTTPS; Redis serving `redis-benchmark`; git over HTTPS
+  from GitLab and Debian. From GitHub git fails with "certificate signer not trusted", under proot
+  too, while `openssl` accepts GitHub's chain: Debian's git or its GnuTLS, not the trap.
+- **`python:3.14`**: `pip install torch numpy`, a matrix product on 8 threads and a backward pass;
+  `multiprocessing` by fork, spawn and forkserver, a named semaphore, `DataLoader` workers, a hard
+  link with a count of 2.
+- **`mysql:9`**: hung at first. `mysqld` calls `accept`, which Android blocks; tawcroot turns it
+  into `accept4` on x86-64 only, though its comment names Android. With its two `#if` guards
+  removed, a table was created, written and read, and the server shut down cleanly.
+- **`mongo:8`**: aborts at start, under proot too. Its tcmalloc asks for addresses such as
+  `0x6c9e40000000`, above the 39 bits an app has here. No interception can fix that.
+
+| Job, `python:3.14` image, median of 3 interleaved | proot   | tawcroot |
+|---------------------------------------------------|---------|----------|
+| `lstat` of 1540 files, 20 times                   | 5.09 s  | 0.42 s   |
+| 50 process starts                                 | 0.118 s | 0.071 s  |
+| start a container, `echo`, one run                | 0.21 s  | 0.08 s   |
+
+No program died with 159. Only git, MongoDB and the benchmark ran under proot for comparison.
+
+Unknown: long sessions, Chromium, Playwright, programs that install their own SIGSYS handler, other
+phones and Android versions.
+
 ## Next step
 
-The riskiest unknown is real programs under a trap: shells, `dpkg`, Python and Go juggle signal
-masks, small stacks and SIGSYS itself, and tawcroot spends over 22,000 lines on such cases, where
-[`jail.c`](../../native/jail/jail.c) spends 441. Prototype: build tawcroot from its pinned source
-and let `container.py` start glibc images with it, unshipped.
-
-- **Pass**: on `debian:13` and `python:3.14`, `apt-get install git`, `pip install torch` with an
-  import, a Go program and Redis all finish with proot's output; nothing dies with 159; `lstat` of
-  1540 files, 20 times, takes under 0.5 s, where proot takes 4 s.
-- **Fail**: any of them needs a change in the image, or a fix in tawcroot beyond a small patch. Then
-  keep proot for glibc.
-
-If it passes, the choice left is to vendor tawcroot, or to put `jail.c`'s path rules behind our own
-handler and loader. glibc before 2.33 has no `--argv0`, so a loader of ours must map the program
-itself, as tawcroot does, not go through the image's `ld.so`.
+Ship it as an optional second backend: `pull` keeps musl images on the jail loader and hands the
+rest to tawcroot, pinned, built by our release with its MIT notice, the `accept` change offered
+upstream. The price is 22,000 lines of someone else's C to follow. Writing our own trap loses: the
+prototype needed two guards removed, not a rewrite. proot stays the answer for what fails.
