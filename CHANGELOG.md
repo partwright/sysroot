@@ -1,6 +1,6 @@
 # sysroot
 
-## Unreleased
+## 0.1.8 - 2026-12-29
 
 The loader is the same bytes. Nothing changes for an app that does not ask for it.
 
