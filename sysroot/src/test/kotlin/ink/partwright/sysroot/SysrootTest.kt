@@ -3,6 +3,7 @@ package ink.partwright.sysroot
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
+import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -102,6 +103,21 @@ class SysrootTest {
         val path = Sysroot(root, native, { emptyList() }).environment(home).getValue("PATH").split(':')
         val tree = listOf("usr/local/bin", "usr/bin", "bin").map { File(root, it).path }
         assertEquals(listOf(File(home, ".local/bin").path) + tree + "/system/bin", path)
+    }
+
+    @Test
+    fun `TZ is the zone's file, rewritten when stale, and tzdata's own wins`() {
+        val sysroot = Sysroot(root, native, { emptyList() }, zone = { ZoneId.of("Europe/Berlin") })
+        val own = File(root, "etc/zoneinfo/Europe/Berlin")
+        assertEquals(own.path, sysroot.environment()["TZ"])
+        val written = own.readBytes()
+        own.writeText("last year's rule")
+        sysroot.environment()
+        assertContentEquals(written, own.readBytes())
+        assertEquals(listOf("Berlin"), own.parentFile.list().orEmpty().toList())
+        val packaged = File(root, "usr/share/zoneinfo/Europe/Berlin").apply { parentFile.mkdirs() }
+        packaged.writeText("TZif2")
+        assertEquals(packaged.path, sysroot.environment()["TZ"])
     }
 
     @Test

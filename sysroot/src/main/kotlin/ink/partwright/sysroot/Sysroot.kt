@@ -7,6 +7,7 @@ import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
+import java.time.ZoneId
 
 /** The Alpine-shaped tree an app's programs run from (docs/design.md); open for app variables. */
 open class Sysroot(
@@ -18,7 +19,8 @@ open class Sysroot(
     private val uid: Int? = null,
     private val passwdHome: File? = null,
     /** Folders whose programs [patchPrograms] may rewrite; empty, the default, leaves every program as it came. */
-    internal val patchFolders: () -> List<File> = { emptyList() }
+    internal val patchFolders: () -> List<File> = { emptyList() },
+    private val zone: () -> ZoneId = ZoneId::systemDefault
 ) {
     val loader = File(root, "lib/ld-musl-aarch64.so.1")
     val resolvConf = File(root, "etc/resolv.conf")
@@ -96,6 +98,7 @@ open class Sysroot(
             // The tree's /usr, named as Termux does; programs that know Termux stop a path walk above it.
             put("PREFIX", File(root, "usr").path)
             put("XDG_RUNTIME_DIR", run.path)
+            put("TZ", localZone().path)
             // gcc names /usr/include and /usr/lib, which Android lacks, for libc's headers and crt files.
             put("C_INCLUDE_PATH", File(root, "usr/include").path)
             put("LIBRARY_PATH", File(root, "usr/lib").path)
@@ -114,6 +117,22 @@ open class Sysroot(
             // Go's own resolver reads /etc/resolv.conf, which Android lacks; musl's reads ours.
             put("GODEBUG", "netdns=cgo")
         }
+    }
+
+    /** The tzdata package's file, else our own (docs/android.md). */
+    private fun localZone(): File {
+        val zone = zone()
+        val packaged = File(root, "usr/share/zoneinfo/${zone.id}")
+        if (packaged.isFile) return packaged
+        val own = File(root, "etc/zoneinfo/${zone.id}")
+        val bytes = zoneFile(zone)
+        if (own.isFile && own.readBytes().contentEquals(bytes)) return own
+        own.parentFile.mkdirs()
+        // Renamed into place, each writer its own part: sessions start at once and running programs read it.
+        val part = Files.createTempFile(own.parentFile.toPath(), own.name, ".part")
+        Files.write(part, bytes)
+        Files.move(part, own.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        return own
     }
 
     /** g++'s headers before libc's: `<cstdlib>` reaches `<stdlib.h>` by `#include_next`. */

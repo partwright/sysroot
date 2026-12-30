@@ -9,7 +9,7 @@ What a consuming app gets, what it keeps, and why the library is cut where it is
 - **`:sysroot`**, one Kotlin/JVM module, `ink.partwright:sysroot`, no Android dependency, so its
   tests run on any JDK; commons-compress is its one dependency.
   - `Sysroot`: the tree under a root folder: the loader's copy, `etc/` (resolv.conf, passwd, the
-    library path), `run/`, `dev/shm/`, `bin/sh`, and `environment()`, the variables Alpine's
+    zone, the library path), `run/`, `dev/shm/`, `bin/sh`, and `environment()`, the variables Alpine's
     programs need. `open`: an app adds PATH entries (`path`), its own CA bundle (`caBundle`) and
     variables over `environment`, and more folders over `prepare`.
   - `PackageInstaller`, `PackageLock`, `AlpineTrust`, `AlpineKeys`: package groups from Alpine's

@@ -82,6 +82,13 @@ a program dying on the phone first.
   variables in `Sysroot.environment()`. zsh never reads its module path from the environment, so the
   loader retries a failed `dlopen` of an absolute path inside the sysroot; without it an interactive
   zsh has no line editor.
+- **Time zone:** Android sets no `TZ`, and the tree has no zoneinfo unless `tzdata` is installed. No
+  short value suits every runtime: musl reads a POSIX rule, which Bun and static Go take for UTC;
+  they read `Europe/Berlin`, which musl takes for UTC without the file. So `TZ` is the absolute path
+  of `etc/zoneinfo/<zone>`, a file `Sysroot.environment()` writes with this year's rule and no
+  history; musl, Go, Python and Bun read it whole. Node and Java get the standard offset alone, an
+  hour behind in summer: Node's ICU takes no `TZ` with a digit in it, and app storage is under
+  `/data/user/0`. `tzdata`'s own file wins once installed.
 - **uv:** finds no libc to match a download to, since it looks for the loader in `/lib`, so it runs
   on the sysroot's Python and downloads none (`UV_PYTHON_PREFERENCE`, `UV_PYTHON_DOWNLOADS`).
 - **By name:** `PATH` is the home's `.local/bin`, `usr/local/bin`, `usr/bin`, `bin`, then

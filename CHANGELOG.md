@@ -1,5 +1,13 @@
 # sysroot
 
+## 0.1.9 - 2026-12-30
+
+The loader is the same bytes.
+
+- `Sysroot.environment()` sets `TZ` to a file with the device's zone, so programs that take no POSIX
+  rule, Bun and static Go among them, show local time without `tzdata`
+  ([docs/android.md](docs/android.md)). An app that set `TZ` itself drops it.
+
 ## 0.1.8 - 2026-12-29
 
 The loader is the same bytes. Nothing changes for an app that does not ask for it.
